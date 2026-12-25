@@ -1,21 +1,25 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3 uid="uid://doa42q3s0dd41"]
+
+[ext_resource type="Script" uid="uid://dxd1aeejwuhok" path="res://OrbitCamera.gd" id="1_orbitscript"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dirt"]
 albedo_color = Color(0.239216, 0.156863, 0.0901961, 1)
 
 [sub_resource type="BoxMesh" id="BoxMesh_dirt"]
 material = SubResource("StandardMaterial3D_dirt")
-size = Vector3(1, 1, 1)
 
-[node name="World" type="Node3D"]
+[node name="World" type="Node3D" unique_id=1549973730]
 
-[node name="SunLight" type="DirectionalLight3D" parent="."]
-rotation = Vector3(-0.872665, -0.523599, 0)
+[node name="SunLight" type="DirectionalLight3D" parent="." unique_id=94540568]
+transform = Transform3D(0.86602527, 0.38302252, -0.32139382, 0, 0.64278734, 0.7660447, 0.50000024, -0.66341406, 0.55667007, 0, 0, 0)
 light_energy = 1.5
 
-[node name="MainCamera" type="Camera3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 5)
+[node name="MainCamera" type="Camera3D" parent="." unique_id=2036627401]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 8)
 current = true
+script = ExtResource("1_orbitscript")
+target = NodePath("../DirtBlock")
 
-[node name="DirtBlock" type="MeshInstance3D" parent="."]
+[node name="DirtBlock" type="MeshInstance3D" parent="." unique_id=1356075123]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)
 mesh = SubResource("BoxMesh_dirt")
