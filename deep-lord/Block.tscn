@@ -1,0 +1,11 @@
+[gd_scene format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dirt"]
+albedo_color = Color(0.239216, 0.156863, 0.0901961, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_dirt"]
+size = Vector3(1, 1, 1)
+material = SubResource("StandardMaterial3D_dirt")
+
+[node name="Block" type="MeshInstance3D"]
+mesh = SubResource("BoxMesh_dirt")

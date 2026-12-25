@@ -1,14 +1,11 @@
 [gd_scene format=3 uid="uid://doa42q3s0dd41"]
 
 [ext_resource type="Script" uid="uid://dxd1aeejwuhok" path="res://OrbitCamera.gd" id="1_orbitscript"]
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_dirt"]
-albedo_color = Color(0.239216, 0.156863, 0.0901961, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_dirt"]
-material = SubResource("StandardMaterial3D_dirt")
+[ext_resource type="Script" path="res://World.gd" id="2_world"]
+[ext_resource type="Script" path="res://Dungeon.gd" id="3_dungeon"]
 
 [node name="World" type="Node3D" unique_id=1549973730]
+script = ExtResource("2_world")
 
 [node name="SunLight" type="DirectionalLight3D" parent="." unique_id=94540568]
 transform = Transform3D(0.86602527, 0.38302252, -0.32139382, 0, 0.64278734, 0.7660447, 0.50000024, -0.66341406, 0.55667007, 0, 0, 0)
@@ -18,8 +15,7 @@ light_energy = 1.5
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6, 8)
 current = true
 script = ExtResource("1_orbitscript")
-target = NodePath("../DirtBlock")
+target = NodePath("../Dungeon")
 
-[node name="DirtBlock" type="MeshInstance3D" parent="." unique_id=1356075123]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 0)
-mesh = SubResource("BoxMesh_dirt")
+[node name="Dungeon" type="Node3D" parent="." unique_id=1356075123]
+script = ExtResource("3_dungeon")

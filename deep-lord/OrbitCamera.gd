@@ -11,7 +11,7 @@ const MAX_PITCH := 89.0
 
 func _ready() -> void:
 	if target == null:
-		target = get_node_or_null("../DirtBlock")
+		target = get_node_or_null("../Dungeon")
 	_update_orbit()
 
 func _unhandled_input(event: InputEvent) -> void:
