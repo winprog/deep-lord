@@ -45,7 +45,7 @@ deep-lord/
 - **每课必提交**,提交信息格式:`第N课:标题 — 说明`
 - git 身份已固定为:dl-student `<student@example.com>`(本仓库级配置,勿改全局)
 - `.godot/` 缓存已忽略;脚本 `.uid` 文件(资源身份证)必须提交,勿删勿忽略
-- **尚未配置 git 远程仓库** → 换电脑暂无法 clone。下一步之一:帮学生创建远程(GitHub/Gitee)并 push
+- **远程仓库已配置**:origin → `git@github.com:dl-student/deep-lord.git`,提交前先 `git pull`(有冲突先解决再提交)
 - 未推送时可用 `git commit --amend` 并入上一课;已推送后禁止改写历史
 
 ## 5. 已踩的坑(遇到症状直接对号入座)
@@ -69,11 +69,13 @@ deep-lord/
 **现在能做的(本机内安全):**
 - 所有教学产物都已进 git,换会话、换目录、甚至换了项目文件夹,`git log` 都能捞回历史
 
-**真正换电脑,还差这一步(待做):**
+**真正换电脑(已完成):**
+- 远程仓库已配好:`origin → git@github.com:dl-student/deep-lord.git`
+- 新电脑换机三步:
 ```
-1. 在某托管平台建远程仓库(GitHub/Gitee/Bitbucket)
-2. 本机:git remote add origin <url> && git push -u origin master
-3. 新电脑:git clone <url> → 读本文件 + COURSE.md → 按第 0 节四步接手
+1. 新电脑生成 SSH key & 绑定 GitHub 账号(或用 https + token)
+2. 新电脑:git clone https://github.com/dl-student/deep-lord.git 或 git@github.com:dl-student/deep-lord.git
+3. 读 AGENTS.md + COURSE.md → 按第 0 节四步接手
 ```
 
-> 提醒:整体 do 之前,老师应主动提一嘴“远程还没配”;等学生同意再配置(涉及账号/网络,需学生参与)。
+> 已完成:远程 push 已通过 `git push -u origin master` 建立跟踪;换机后新电脑直接 `git pull`/`git clone` 即可。
