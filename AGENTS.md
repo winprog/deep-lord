@@ -1,0 +1,78 @@
+# DeepLord — AI 项目记忆舱(续课手册)
+
+> 本文件是 **AI 助手的记忆**。当你在新电脑/新会话接手这个项目时,先读它,再读 `COURSE.md`(教学档案)。
+> 它让任何一台机器上的 AI 都能无缝接过课程,不用依赖上一轮对话的记忆。
+
+---
+
+## 0. 一分钟接手(先做这四步)
+
+1. `git pull`(若有远程)
+2. 用 Godot 4.7 打开 `deep-lord/project.godot`,按 **F5** 确认能运行
+3. 通读本文件(拿当前位置、规矩、坑)
+4. 通读 `COURSE.md`(拿全部教学历史与下一课计划)
+
+## 1. 项目是什么
+
+- 3D 类《地下城守护者》建设游戏,Godot 4.7.2(Forward Plus 渲染 + Jolt 物理),GDScript
+- 核心玩法:指挥小怪物挖土/铺地板 → 巢穴/练兵场房间 → 领主附身小鬼双视角
+- **核心架构原则(雷打不动):逻辑层用 2D 格子数据,渲染层是 3D 表现,二者分离**
+- 教学方式:**师徒制**。学生是转行的新手程序员,全材料用中文讲解;老师(AI)直接实现代码与场景,学生验收后提问、学习
+
+## 2. 工程布局 & 运行
+
+```
+deep-lord/
+├── project.godot          引擎配置(主场景 res://World.tscn)
+├── World.tscn             主场景:SunLight + MainCamera + DirtBlock
+└── OrbitCamera.gd         轨道摄像机脚本(target 可为空时自兜底找 ../DirtBlock)
+```
+
+- 运行:Godot 编辑器 **F5**(脚本只在运行时生效,编辑器预览不动是正常的)
+- 场景结构:World(Node3D)→ SunLight(平行光), MainCamera(挂 OrbitCamera.gd), DirtBlock(棕色 BoxMesh,位置 5,0,0)
+
+## 3. 当前课程进度
+
+| 课次 | 状态 |
+|---|---|
+| 第0课 项目初始化(3D 场景+光照+土块) | ✅ 已完成(提交 6b96f7b) |
+| 第1课 摄像机轨道控制(OrbitCamera) | ✅ 已完成(提交 fe1bffb) |
+| 文档 课程档案 COURSE.md | ✅ 已完成(提交 831be5e) |
+| 第2课 地牢网格+点击挖土 | ⏳ 即将开始(计划见 COURSE.md 第六节) |
+
+## 4. git 纪律(学生明确要求的版本机制)
+
+- **每课必提交**,提交信息格式:`第N课:标题 — 说明`
+- `.godot/` 缓存已忽略;脚本 `.uid` 文件(资源身份证)必须提交,勿删勿忽略
+- **尚未配置 git 远程仓库** → 换电脑暂无法 clone。下一步之一:帮学生创建远程(GitHub/Gitee)并 push
+- 未推送时可用 `git commit --amend` 并入上一课;已推送后禁止改写历史
+
+## 5. 已踩的坑(遇到症状直接对号入座)
+
+- **“脚本不生效/编辑器里不动”**:脚本只在 F5 运行后生效,编辑器预览不动是正常的
+- **“鼠标事件能收到但 is_mouse_button_pressed 恒为 false”**:Linux 下的坑。必须用 `event.button_mask & MOUSE_BUTTON_MASK_LEFT` 判断拖动,不能用全局 is_mouse_button_pressed
+- **“@export node 引用为 null”**:此环境里 export 的节点属性不自动连通。对策:在 `_ready` 里 `if target == null: target = get_node_or_null("../DirtBlock")` 自兜底
+- **调试大法**:加 `print()` 分层打印(输入层/数据层/引用层),像修水管逐节排查;发现问题后记得移除调试打印
+- **信任问题**:学生不接受未经确认的物体位置修改。改任何可见状态先声明、验证、再动手;用 git 佐证
+
+## 6. 教学流程规范(每课固化的循环)
+
+1. 老师讲解本课概念与代码(中文,讲清为什么)
+2. 老师实现 → 语法检查(可用 `godot --headless --check-only --script <文件>`)
+3. 学生 F5 验收;有问题按第 5 节对号排查
+4. 学生提问 → 老师回答并沉淀进 `COURSE.md` 的“问题总结”
+5. 本课完成 → `git commit` + 更新 `COURSE.md` 里程碑表
+
+## 7. 换电脑续课操作手册(学生版流程图)
+
+**现在能做的(本机内安全):**
+- 所有教学产物都已进 git,换会话、换目录、甚至换了项目文件夹,`git log` 都能捞回历史
+
+**真正换电脑,还差这一步(待做):**
+```
+1. 在某托管平台建远程仓库(GitHub/Gitee/Bitbucket)
+2. 本机:git remote add origin <url> && git push -u origin master
+3. 新电脑:git clone <url> → 读本文件 + COURSE.md → 按第 0 节四步接手
+```
+
+> 提醒:整体 do 之前,老师应主动提一嘴“远程还没配”;等学生同意再配置(涉及账号/网络,需学生参与)。
