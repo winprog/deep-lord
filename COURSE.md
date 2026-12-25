@@ -23,14 +23,16 @@
 
 - 项目根:`deep-lord/`(Godot 工程目录)
 - 启动场景:`res://World.tscn`(project.godot 里的 run/main_scene)
-- 主场景结构:
+- 主场景结构(第 2 课起):
 
 ```
-World (Node3D)
+World (Node3D)                        挂载 World.gd(点击→射线的指挥官)
 ├── SunLight (DirectionalLight3D)    平行光,light_energy=1.5
-├── MainCamera (Camera3D)            挂载 OrbitCamera.gd,target=../DirtBlock
-└── DirtBlock (MeshInstance3D)       棕色 BoxMesh,位置 (5, 0, 0)
+├── MainCamera (Camera3D)            挂载 OrbitCamera.gd,target=../Dungeon
+└── Dungeon (Node3D)                 挂载 Dungeon.gd:12×12 逻辑数组 + 批量实例化 144 块 Block
 ```
+
+- 数据流:`点击屏幕 → World.gd 数学射线与 y=0.5 面求交 → world_to_cell 定位格子 → Dungeon.dig_at 改数组+删方块`
 
 - 运行方式:在 Godot 编辑器按 **F5**(注意:脚本只在游戏运行时生效,编辑器预览里不动)
 
@@ -55,6 +57,7 @@ git log --oneline          # 看历史
 | `901a75d` | 第1课:给摄像机装上旋转方向盘(OrbitCamera)— 修复鼠标检测 & target自保兜底 |
 | `61ad17b` | 文档:建立课程档案 COURSE.md(第0/1课教学+问题+里程碑) |
 | `756ddd9` | 文档:建立AI续课手册 AGENTS.md(记忆舱/进度/坑位/换机流程) |
+| `95f2285` | 第2课:地牢第一铲 — 12×12逻辑数组+模板实例化+数学射线挖土 |
 
 ---
 
@@ -99,7 +102,7 @@ const MAX_PITCH := 89.0
 
 func _ready() -> void:
 	if target == null:
-		target = get_node_or_null("../DirtBlock")   # 防御性编程:export 自动连线靠不住,自己兜底
+		target = get_node_or_null("../Dungeon")   # 第2课起兜底改为 Dungeon(原 DirtBlock 已退役)
 	_update_orbit()
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -143,16 +146,51 @@ func _update_orbit() -> void:
 
 ---
 
-## 六、第 2 课预告(待完成)
+## 六、第 2 课《地牢第一铲》✅
 
-**目标:《地牢第一铲》—— 12×12 土块矩阵 + 点击挖土**
+**目标达成:12×12 土块矩阵 + 点击挖土(挖土与转镜头互不冲突)**
 
-- [ ] 3.1 用 for 循环生成 12×12 格子地牢(熟悉 Array、坐标数学)
-- [ ] 3.2 射线检测(Raycast):从摄像机射一根看不见的线,判断点中哪个土块
-- [ ] 3.3 场景实例化:做“土块模板”批量复制,而不是逐个手搓
-- [ ] 3.4 运行时刻世界:点击后删除对应土块(铺地板的前置)
-- 思考题:为何“144 个小节点”不是最优解?挖到 10000 块怎么会卡?
-  提示搜 Godot 的 `TileMap` 与 `MultiMesh`。
+### 教学内容
+- **双层架构**:逻辑层用二维数组 `_grid`(一维 `PackedInt32Array` 存 12×12),渲染层用 3D 方块,二者分离——DK 级规模的根基
+- **场景模板 + 批量实例化**:`Block.tscn`(1×1×1 BoxMesh)作为模板,`for` 循环 `instantiate()` 144 次,共享材质资源;杜绝"逐个手搓 144 个节点"
+- **坐标数学**:
+
+```gdscript
+# 格子坐标 → 世界坐标(XZ 平面为格子面)
+func _cell_to_local(cell: Vector2i) -> Vector3:
+	return Vector3(cell.x - (GRID - 1) / 2.0, 0.5, cell.y - (GRID - 1) / 2.0)
+
+# 世界坐标 → 格子坐标(点击命中的关键反算法)
+func world_to_cell(world_pos: Vector3) -> Vector2i:
+	var local := to_local(world_pos)
+	return Vector2i(floori(local.x + GRID / 2.0), floori(local.z + GRID / 2.0))
+
+# 挖格子:数组置 0 + 方块退场,两步同步
+func dig_at(cell: Vector2i) -> void:
+	if not is_diggable(cell): return
+	_grid[cell.y * GRID + cell.x] = EMPTY
+	var block = _blocks.get(cell)
+	if block: _blocks.erase(cell); block.queue_free()
+```
+
+- **数学射线(不建物理碰撞体)**:`World.gd` 用 `project_ray_origin` + `project_ray_normal` 从摄像机射出向量,只与 y=0.5 平面数学求交,算落点反推格子——10000 块也不卡的关键思路
+- **拖动/点击冲突消解**:`_press_pos.distance_to(event.position) < MAX_DRAG_DIST(5px)` 判定"是点击"才挖土,按住拖动交给镜头旋转
+
+### 学生问题总结(关键坑位)
+1. **“游戏里不是放下小鬼、选中土地才挖么?”**(灵魂问题,已带入下一课)— 见"设计对话"一节
+2. **类型推断陷阱**:"`Cannot infer the type of cell`"报错。病根:`var cell := dungeon.world_to_cell(hit)` 里 `dungeon` 是动态类型,引擎无法推断返回值类型。药方:显式钉死 `var cell: Vector2i = ...`。**跨脚本调用、返回值来自动态类型时,宁可显式写类型,不赌推断**
+3. **缓存残留假报错**:报错文本与当前文件行为不符时 → 是编辑器旧编译缓存,`Project → Reload Current Project`(或重启编辑器)后重新 F5 即可,输出面板旧红字是历史日志
+
+### 调试方法论
+- 三脚本全过 `godot --headless --check-only --script`,再 `--quit-after 5` 实跑验证运行时健康
+- 每课固定三连:F5 验收 → 提问沉淀 → 提交归档
+
+### 设计对话(学生最亮的一问)
+学生指出:“DK 是放下小鬼→选中土地→才挖”。老师详解:
+- **指挥权与执行权分离**是 DK 的灵魂——玩家只划地命令,小鬼负责寻路/挖土/搬运
+- **本课先铺“神经”**:点击定位格子的整条链路(屏幕→射线→格子→改数组),正是未来给小鬼下指令的同一套神经。地基不打,小鬼不知道该站哪个格子
+- **未来拼图**:指令层(点击只做"待挖"标记,格子状态 土→待挖→空)→ 小鬼实体 + 寻路 → 搬运
+- 回抛思考题:**框选一片 vs 单格点击**的手感差异(性能考点);**小鬼走过去靠什么机制**(地图网格上求最近路 = 寻路)
 
 ---
 
@@ -162,6 +200,6 @@ func _update_orbit() -> void:
 |---|---|---|---|
 | 第0课 | 初始化 | 跑的起来的 3D 场景 | `b116d97` |
 | 第1课 | 轨道相机 | 可拖动旋转缩放视角 | `901a75d` |
-| 第2课 | 地牢网格+挖土 | (待完成) | - |
+| 第2课 | 地牢第一铲 | 12×12地牢+挖一格土 | `95f2285` |
 
 > 提示:每学完一课,回来更新这张表,顺便 git commit,养成肌肉记忆。

@@ -26,12 +26,15 @@
 ```
 deep-lord/
 ├── project.godot          引擎配置(主场景 res://World.tscn)
-├── World.tscn             主场景:SunLight + MainCamera + DirtBlock
-└── OrbitCamera.gd         轨道摄像机脚本(target 可为空时自兜底找 ../DirtBlock)
+├── World.tscn             主场景:SunLight + MainCamera + Dungeon
+├── World.gd               输入指挥:点击屏幕→数学射线→定位格子→dig_at
+├── Dungeon.gd             地牢逻辑:12×12 数组管世界,坐标换算,挖土接口
+├── Block.tscn             土块模板(1×1×1 棕色,144 个格子共用一份素材)
+└── OrbitCamera.gd         轨道摄像机脚本(target 兜底找 ../Dungeon)
 ```
 
 - 运行:Godot 编辑器 **F5**(脚本只在运行时生效,编辑器预览不动是正常的)
-- 场景结构:World(Node3D)→ SunLight(平行光), MainCamera(挂 OrbitCamera.gd), DirtBlock(棕色 BoxMesh,位置 5,0,0)
+- 数据流:点击 → World.gd 数学射线与 y=0.5 面求交 → Dungeon.world_to_cell 定位格子 → Dungeon.dig_at(数组置 0 + 删方块)
 
 ## 3. 当前课程进度
 
@@ -40,7 +43,9 @@ deep-lord/
 | 第0课 项目初始化(3D 场景+光照+土块) | ✅ 已完成(提交 b116d97) |
 | 第1课 摄像机轨道控制(OrbitCamera) | ✅ 已完成(提交 901a75d) |
 | 文档 课程档案 COURSE.md | ✅ 已完成(提交 61ad17b) |
-| 第2课 地牢网格+点击挖土 | ⏳ 即将开始(计划见 COURSE.md 第六节) |
+| 文档 AI续课手册 AGENTS.md | ✅ 已完成(提交 756ddd9) |
+| 第2课 地牢第一铲(12×12方格+点击挖土) | ✅ 已完成(提交 95f2285) |
+| 第3课 小鬼/指令层(设计对话已铺垫:格子状态机、寻路) | ⏳ 即将开始(计划见 COURSE.md 第六节末尾"设计对话") |
 
 ## 4. git 纪律(学生明确要求的版本机制)
 
@@ -54,7 +59,9 @@ deep-lord/
 
 - **“脚本不生效/编辑器里不动”**:脚本只在 F5 运行后生效,编辑器预览不动是正常的
 - **“鼠标事件能收到但 is_mouse_button_pressed 恒为 false”**:Linux 下的坑。必须用 `event.button_mask & MOUSE_BUTTON_MASK_LEFT` 判断拖动,不能用全局 is_mouse_button_pressed
-- **“@export node 引用为 null”**:此环境里 export 的节点属性不自动连通。对策:在 `_ready` 里 `if target == null: target = get_node_or_null("../DirtBlock")` 自兜底
+- **“@export node 引用为 null”**:此环境里 export 的节点属性不自动连通。对策:在 `_ready` 里 `if target == null: target = get_node_or_null("../Dungeon")` 自兜底(第1课是 ../DirtBlock,第2课起换 Dungeon)
+- **“Cannot infer the type of cell”**:`var cell := dungeon.world_to_cell(hit)` 里 dungeon 是动态类型,引擎推断不出返回类型。对策:显式 `var cell: Vector2i = ...`。跨脚本/动态类型返回值,别赌推断
+- **“报错对不上当前文件”**:是编辑器缓存了旧编译结果。对策:`Project → Reload Current Project` 或重启编辑器,旧红字是历史日志,看最新一次 F5 的结果
 - **调试大法**:加 `print()` 分层打印(输入层/数据层/引用层),像修水管逐节排查;发现问题后记得移除调试打印
 - **信任问题**:学生不接受未经确认的物体位置修改。改任何可见状态先声明、验证、再动手;用 git 佐证
 
