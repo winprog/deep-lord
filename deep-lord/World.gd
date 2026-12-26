@@ -33,4 +33,4 @@ func _try_dig(screen_pos: Vector2) -> void:
 		return
 	var hit := origin + dir * t
 	var cell: Vector2i = dungeon.world_to_cell(hit)
-	dungeon.dig_at(cell)
+	dungeon.mark_dig(cell)

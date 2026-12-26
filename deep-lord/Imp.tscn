@@ -1,0 +1,18 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://Imp.gd" id="1_imp"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_imp"]
+albedo_color = Color(0.2, 0.8, 0.25, 1)
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_imp"]
+radius = 0.25
+height = 0.6
+material = SubResource("StandardMaterial3D_imp")
+
+[node name="Imp" type="Node3D"]
+script = ExtResource("1_imp")
+
+[node name="Body" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.4, 0)
+mesh = SubResource("CapsuleMesh_imp")
