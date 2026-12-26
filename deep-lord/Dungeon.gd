@@ -114,6 +114,10 @@ func fetch_job(from_cell: Vector2i) -> Dictionary:
 
 # --- 执行层:小鬼挖土 ---
 
+func get_block_at(cell: Vector2i) -> Node3D:
+	return _blocks.get(cell)
+
+
 func dig_at(cell: Vector2i) -> void:
 	if not is_in_bounds(cell):
 		return
