@@ -26,15 +26,17 @@
 ```
 deep-lord/
 ├── project.godot          引擎配置(主场景 res://World.tscn)
-├── World.tscn             主场景:SunLight + MainCamera + Dungeon
-├── World.gd               输入指挥:点击屏幕→数学射线→定位格子→dig_at
-├── Dungeon.gd             地牢逻辑:12×12 数组管世界,坐标换算,挖土接口
+├── World.tscn             主场景:SunLight + MainCamera + Dungeon + Imp
+├── World.gd               输入指挥:点击屏幕→数学射线→定位格子→mark_dig(下单)
+├── Dungeon.gd             地牢逻辑:12×12 数组管世界,状态机(土→待挖→空),订单队列, BFS寻路
 ├── Block.tscn             土块模板(1×1×1 棕色,144 个格子共用一份素材)
+├── DigMarker.tscn         待挖标记(半透明黄罩,下单成功的视觉反馈)
+├── Imp.tscn / Imp.gd      小鬼实体:取单→BFS沿路径移动→(加餐)挖土计时0.8s+土块渐缩
 └── OrbitCamera.gd         轨道摄像机脚本(target 兜底找 ../Dungeon)
 ```
 
 - 运行:Godot 编辑器 **F5**(脚本只在运行时生效,编辑器预览不动是正常的)
-- 数据流:点击 → World.gd 数学射线与 y=0.5 面求交 → Dungeon.world_to_cell 定位格子 → Dungeon.dig_at(数组置 0 + 删方块)
+- 数据流:点击 → World.gd 数学射线与 y=0.5 面求交 → Dungeon.mark_dig(格子变待挖,挂黄罩,进队) → Imp.fetch_job 取单 → find_path BFS → 移动 → dig_at 挖空
 
 ## 3. 当前课程进度
 
@@ -45,7 +47,10 @@ deep-lord/
 | 文档 课程档案 COURSE.md | ✅ 已完成(提交 61ad17b) |
 | 文档 AI续课手册 AGENTS.md | ✅ 已完成(提交 756ddd9) |
 | 第2课 地牢第一铲(12×12方格+点击挖土) | ✅ 已完成(提交 95f2285) |
-| 第3课 小鬼/指令层(设计对话已铺垫:格子状态机、寻路) | ⏳ 即将开始(计划见 COURSE.md 第六节末尾"设计对话") |
+| 第3课 指挥权与执行权分离(状态机下单+订单队列+小鬼BFS寻路) | ✅ 已完成(提交 6e243d8) |
+| 第3课+加餐 小鬼挖土有过程(开凿计时+土块渐缩,学生手感反馈) | ✅ 已完成(提交 cde9b0) |
+
+> 下一课方向:搬运体系(未来拼图)、多小鬼并发、框选一片下单(COURSE.md 第2课"设计对话"里埋的思考题)
 
 ## 4. git 纪律(学生明确要求的版本机制)
 
@@ -63,7 +68,8 @@ deep-lord/
 - **“Cannot infer the type of cell”**:`var cell := dungeon.world_to_cell(hit)` 里 dungeon 是动态类型,引擎推断不出返回类型。对策:显式 `var cell: Vector2i = ...`。跨脚本/动态类型返回值,别赌推断
 - **“报错对不上当前文件”**:是编辑器缓存了旧编译结果。对策:`Project → Reload Current Project` 或重启编辑器,旧红字是历史日志,看最新一次 F5 的结果
 - **调试大法**:加 `print()` 分层打印(输入层/数据层/引用层),像修水管逐节排查;发现问题后记得移除调试打印
-- **信任问题**:学生不接受未经确认的物体位置修改。改任何可见状态先声明、验证、再动手;用 git 佐证
+- **E2E 自动验收**:`godot --headless --script res://xxx.gd` + `SceneTree._process` 模拟下单,帧到后断言格子终态定退出码(quit(0/非0))。headless `--script` 下 res:// 写文件不可靠,改用退出码断言
+- **信任问题**:学生不接受未经确认的物体位置修改。改任何可见状态先声明、验证、再动手;用 git 佐证。
 
 ## 6. 教学流程规范(每课固化的循环)
 
