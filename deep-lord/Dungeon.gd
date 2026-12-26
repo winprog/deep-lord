@@ -5,6 +5,10 @@ const DIRT := 1
 const QUEUED := 2
 const EMPTY := 0
 
+const DIRT_WORK := 1.0   # 一块土的总工作量(土的量,与小鬼能力无关)
+const CLAIM_CAP := 2     # 同一块土最多被几只小鬼认领(公告板"认领闸门",同单认领总量上限)
+const IMP_SPEED := 3.0
+
 const BlockScene := preload("res://Block.tscn")
 const DigMarkerScene := preload("res://DigMarker.tscn")
 const ImpScene := preload("res://Imp.tscn")
@@ -12,7 +16,7 @@ const ImpScene := preload("res://Imp.tscn")
 var _grid := PackedInt32Array()
 var _blocks := {}
 var _markers := {}
-var _dig_orders: Array[Vector2i] = []
+var _dig_orders: Array[Dictionary] = []   # 公告板:每单一张"卡",一卡多栏
 var _imps: Array[Node3D] = []
 
 
@@ -98,18 +102,27 @@ func is_in_bounds(cell: Vector2i) -> bool:
 func mark_dig(cell: Vector2i) -> bool:
 	if not is_diggable(cell):
 		return false
-	if cell in _dig_orders:
+	if _get_order(cell) != null:
 		return false
 	_grid[cell.y * GRID + cell.x] = QUEUED
-	_dig_orders.append(cell)
+	_dig_orders.append({
+		"cell": cell,
+		"work": DIRT_WORK,
+		"claimed_by": [],      # 认领名单:谁来干这单,把谁登记进来
+	})
 	_show_marker(cell)
 	return true
 
 
-func fetch_job(from_cell: Vector2i) -> Dictionary:
-	for i in _dig_orders.size():
-		var cell: Vector2i = _dig_orders[i]
+func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
+	for order in _dig_orders:
+		var cell: Vector2i = order["cell"]
+		# 懒查询:这张单的土是否还是"在挖状态"?已被别人挖空就跳过
 		if _grid[cell.y * GRID + cell.x] != QUEUED:
+			continue
+		# 认领闸门:同单认领人数已满 → 这张单不再接客
+		var claimed: Array = order["claimed_by"]
+		if claimed.size() >= CLAIM_CAP:
 			continue
 		var approach := _nearest_walkable_neighbor(cell)
 		if approach == Vector2i(-1, -1):
@@ -117,9 +130,16 @@ func fetch_job(from_cell: Vector2i) -> Dictionary:
 		var path := find_path(from_cell, approach)
 		if path.is_empty():
 			continue
-		_dig_orders.remove_at(i)
+		claimed.append(imp)   # 登记认领:小鬼实例本身进名单,无需额外ID
 		return {"order": cell, "path": path}
 	return {}
+
+
+func _get_order(cell: Vector2i) -> Variant:
+	for order in _dig_orders:
+		if order["cell"] == cell:
+			return order
+	return null
 
 
 # --- 执行层:小鬼挖土 ---
@@ -139,6 +159,15 @@ func dig_at(cell: Vector2i) -> void:
 		_blocks.erase(cell)
 		block.queue_free()
 	_hide_marker(cell)
+	_clear_claims(cell)
+
+
+# 订单真正干完(土挖空)那一刻,才把这张卡从公告板撤下,认领名单作废
+func _clear_claims(cell: Vector2i) -> void:
+	for i in _dig_orders.size():
+		if _dig_orders[i]["cell"] == cell:
+			_dig_orders.remove_at(i)
+			return
 
 
 # --- 寻路(BFS) ---

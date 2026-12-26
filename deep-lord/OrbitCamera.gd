@@ -15,8 +15,8 @@ func _ready() -> void:
 	_update_orbit()
 
 func _unhandled_input(event: InputEvent) -> void:
-	var left_down := event is InputEventMouseMotion and bool(event.button_mask & MOUSE_BUTTON_MASK_LEFT)
-	if event is InputEventMouseMotion and left_down:
+	var right_down := event is InputEventMouseMotion and bool(event.button_mask & MOUSE_BUTTON_MASK_RIGHT)
+	if event is InputEventMouseMotion and right_down:
 		yaw -= event.relative.x * 0.3
 		pitch = clamp(pitch - event.relative.y * 0.3, MIN_PITCH, MAX_PITCH)
 	elif event is InputEventMouseButton:

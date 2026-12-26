@@ -7,7 +7,9 @@ const MAX_DRAG_DIST := 5.0
 @onready var tool_panel = $ToolPanel
 
 var _press_pos := Vector2.ZERO
+var _last_pos := Vector2.ZERO
 var _pressed := false
+var _stroking := false
 var _active_tool := ""
 
 
@@ -23,22 +25,53 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
 			_pressed = true
+			_stroking = false
 			_press_pos = event.position
+			_last_pos = event.position
 		elif _pressed:
 			_pressed = false
-			if _press_pos.distance_to(event.position) < MAX_DRAG_DIST:
+			if _stroking:
+				_stroke_line(_last_pos, event.position)
+				_stroking = false
+			elif _press_pos.distance_to(event.position) < MAX_DRAG_DIST:
 				_handle_click(event.position)
+	elif event is InputEventMouseMotion and _pressed \
+			and bool(event.button_mask & MOUSE_BUTTON_MASK_LEFT):
+		if not _stroking and _press_pos.distance_to(event.position) >= MAX_DRAG_DIST:
+			_stroking = true
+			_stroke_line(_press_pos, event.position)
+		elif _stroking:
+			_stroke_line(_last_pos, event.position)
+		if _stroking:
+			_last_pos = event.position
+
+
+func _stroke_line(from_screen: Vector2, to_screen: Vector2) -> void:
+	var dist := from_screen.distance_to(to_screen)
+	var steps := maxi(1, int(ceil(dist / 4.0)))
+	for i in steps + 1:
+		var p := from_screen.lerp(to_screen, float(i) / steps)
+		var cell := _screen_to_cell(p)
+		if cell == Vector2i(-1, -1):
+			continue
+		if dungeon.is_diggable(cell):
+			dungeon.mark_dig(cell)
 
 
 func _handle_click(screen_pos: Vector2) -> void:
 	var cell := _screen_to_cell(screen_pos)
 	if cell == Vector2i(-1, -1):
 		return
+	# 土块:地牢的通用底层动作,永远能下单挖土,不被工具选择挤掉
+	if dungeon.is_diggable(cell):
+		dungeon.mark_dig(cell)
+		return
+	# 空地:才轮到顶层工具接管(当前:召唤小鬼)
 	match _active_tool:
 		"imp":
 			dungeon.spawn_imp(cell)
 		_:
-			dungeon.mark_dig(cell)
+			pass
 
 
 func _screen_to_cell(screen_pos: Vector2) -> Vector2i:
