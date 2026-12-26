@@ -1,7 +1,7 @@
 # DeepLord — Windows 换机安装说明
 
 > 适用:把开发环境从 Linux 换到 Windows 的电脑时,照着这份文档从零安装到能跑。
-> 本项目(B)方案:Godot 4.7.2 + GDScript + Git,开发要求与 Linux 完全一致,**缺一不可**。
+> 本项目(B)方案:Godot 4.8 + GDScript + Git,开发要求与 Linux 完全一致,**缺一不可**。
 > 装完后新电脑续课:读本文件 → 按 `AGENTS.md` 第 0 节四步接手课程。
 
 ---
@@ -14,12 +14,12 @@ Windows 上需要安装 3 件事 + 2 项配置:
 |---|---|---|---|
 | 1 | GitHub 账号 | 拉取代码、续课 | dl-student 账号 |
 | 2 | Git for Windows | 版本管理 | 任意较新版本 |
-| 3 | Godot 4.7.2 | 游戏引擎(标准版,不用 .NET 版) | **4.7.2 stable**(必须与项目一致) |
+| 3 | Godot 4.8 | 游戏引擎(标准版,不用 .NET 版) | **4.8 stable**(必须与项目一致) |
 | 4 | SSH 密钥 | 让 GitHub 认识这台新电脑 | 程序自动生成 |
 | 5 | 克隆项目 | 把课程档案搬到新电脑 | `git clone` |
 
-> 注意:Godot 必须装 **4.7.2 stable**,不要装 4.6/4.8 等其他版本。
-> 项目锁定 4.7(见 `project.godot` 的 `config/features`),版本不符会打不开或行为不一致。
+> 注意:Godot 必须装 **4.8 stable**,不要装 4.6/4.7 等其他版本。
+> 项目锁定 4.8(见 `project.godot` 的 `config/features`),版本不符会打不开或行为不一致。
 
 ---
 
@@ -73,13 +73,13 @@ ssh -T git@github.com
 
 ---
 
-## 三、安装 Godot 4.7.2(标准版)
+## 三、安装 Godot 4.8(标准版)
 
 1. 打开 Godot 官方下载页:https://godotengine.org/download/
 2. 选 **Windows → Standard (Standard / 标准版)**,不要选 .NET 版:本项目全程用 GDScript,不需要 C#/.NET
-   - 若官网已下架 4.7.2,去 https://godotengine.org/download/archive/ 找
-3. 下载后得到一个 `Godot_v4.7.2-stable_win64.exe.zip`,解压
-4. 把解压出的 `Godot_v4.7.2-stable_win64.exe` 放到固定目录(如 `D:\GameTools\Godot\`),双击即可启动
+   - 若官网已下架 4.8,去 https://godotengine.org/download/archive/ 找
+3. 下载后得到一个 `Godot_v4.8-stable_win64.exe.zip`,解压
+4. 把解压出的 `Godot_v4.8-stable_win64.exe` 放到固定目录(如 `D:\GameTools\Godot\`),双击即可启动
    - 不需要“安装向导”,exe 本身就是完整编辑器
 5. 首次打开会进入 **项目管理器(Project Manager)**
 
@@ -113,7 +113,7 @@ git clone https://github.com/dl-student/deep-lord.git
 
 1. 项目管理器 → **Import(导入)** → 找到 `deep-lord/project.godot` → 打开
 2. 项目管理器列表中会出现 “DeepLord”,点击 → **Edit(编辑)**
-   - 若提示引擎版本不符,请核对第三步的版本是否真的是 4.7.2
+   - 若提示引擎版本不符,请核对第三步的版本是否真的是 4.8
 3. 进入编辑器后按 **F5** 运行:
    - 应看到一个棕色土块,按住鼠标左键拖动画面绕土块旋转,滚轮缩放
    - 这就是第 0/1 课成果的验收标准

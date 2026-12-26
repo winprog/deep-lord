@@ -8,15 +8,15 @@
 ## 0. 一分钟接手(先做这四步)
 
 1. `git pull`(若有远程)
-2. 用 Godot 4.7 打开 `deep-lord/project.godot`,按 **F5** 确认能运行
+2. 用 Godot 4.8 打开 `deep-lord/project.godot`,按 **F5** 确认能运行
 3. 通读本文件(拿当前位置、规矩、坑)
 4. 通读 `COURSE.md`(拿全部教学历史与下一课计划)
 
-> **Windows 新机?** 先照 `SETUP_WINDOWS.md` 从零装 Godot 4.7.2 + Git + SSH,装完再回到本节。
+> **Windows 新机?** 先照 `SETUP_WINDOWS.md` 从零装 Godot 4.8 + Git + SSH,装完再回到本节。
 
 ## 1. 项目是什么
 
-- 3D 类《地下城守护者》建设游戏,Godot 4.7.2(Forward Plus 渲染 + Jolt 物理),GDScript
+- 3D 类《地下城守护者》建设游戏,Godot 4.8(Forward Plus 渲染 + Jolt 物理),GDScript
 - 核心玩法:指挥小怪物挖土/铺地板 → 巢穴/练兵场房间 → 领主附身小鬼双视角
 - **核心架构原则(雷打不动):逻辑层用 2D 格子数据,渲染层是 3D 表现,二者分离**
 - 教学方式:**师徒制**。学生是转行的新手程序员,全材料用中文讲解;老师(AI)直接实现代码与场景,学生验收后提问、学习
@@ -80,7 +80,7 @@ deep-lord/
 
 **真正换电脑(已完成):**
 - 远程仓库已配好:`origin → git@github.com:dl-student/deep-lord.git`
-- **Windows 从零安装:** 照 `SETUP_WINDOWS.md`,先装 Git + Godot 4.7.2 + 配 SSH,再继续
+- **Windows 从零安装:** 照 `SETUP_WINDOWS.md`,先装 Git + Godot 4.8 + 配 SSH,再继续
 - 新电脑换机三步:
 ```
 1. 新电脑生成 SSH key & 绑定 GitHub 账号(或用 https + token)
