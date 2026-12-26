@@ -3,6 +3,7 @@
 [ext_resource type="Script" uid="uid://dxd1aeejwuhok" path="res://OrbitCamera.gd" id="1_orbitscript"]
 [ext_resource type="Script" path="res://World.gd" id="2_world"]
 [ext_resource type="Script" path="res://Dungeon.gd" id="3_dungeon"]
+[ext_resource type="Script" path="res://ToolPanel.gd" id="4_toolpanel"]
 
 [node name="World" type="Node3D" unique_id=1549973730]
 script = ExtResource("2_world")
@@ -19,3 +20,6 @@ target = NodePath("../Dungeon")
 
 [node name="Dungeon" type="Node3D" parent="." unique_id=1356075123]
 script = ExtResource("3_dungeon")
+
+[node name="ToolPanel" type="CanvasLayer" parent="."]
+script = ExtResource("4_toolpanel")

@@ -13,14 +13,13 @@ var _grid := PackedInt32Array()
 var _blocks := {}
 var _markers := {}
 var _dig_orders: Array[Vector2i] = []
-var _imp: Node3D
+var _imps: Array[Node3D] = []
 
 
 func _ready() -> void:
 	_build_grid()
 	_carve_start_room()
 	_build_blocks()
-	_spawn_imp()
 
 
 func _build_grid() -> void:
@@ -46,13 +45,18 @@ func _build_blocks() -> void:
 			_blocks[cell] = block
 
 
-func _spawn_imp() -> void:
-	_imp = ImpScene.instantiate()
-	add_child(_imp)
-	var spawn := Vector2i(5, 5)
-	_imp.position = _cell_to_local(spawn)
-	_imp.dungeon = self
-	_imp.set_cell(spawn)
+func spawn_imp(cell: Vector2i) -> bool:
+	if not is_in_bounds(cell):
+		return false
+	if _grid[cell.y * GRID + cell.x] != EMPTY:
+		return false
+	var imp := ImpScene.instantiate()
+	add_child(imp)
+	imp.position = _cell_to_local(cell)
+	imp.dungeon = self
+	imp.set_cell(cell)
+	_imps.append(imp)
+	return true
 
 
 # --- 坐标换算 ---
@@ -77,6 +81,12 @@ func is_diggable(cell: Vector2i) -> bool:
 	if not is_in_bounds(cell):
 		return false
 	return _grid[cell.y * GRID + cell.x] == DIRT
+
+
+func is_clear(cell: Vector2i) -> bool:
+	if not is_in_bounds(cell):
+		return false
+	return _grid[cell.y * GRID + cell.x] == EMPTY
 
 
 func is_in_bounds(cell: Vector2i) -> bool:
