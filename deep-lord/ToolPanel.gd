@@ -7,6 +7,7 @@ signal tool_selected(tool_id: String)
 # 数据表:工具ID → 显示名。想加新工具,只需在这里加一行
 const TOOLS := {
 	"imp": "召唤小鬼",
+	"box": "框选挖土",
 }
 
 var _active_id := ""

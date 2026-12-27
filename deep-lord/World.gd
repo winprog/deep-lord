@@ -31,7 +31,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		elif _pressed:
 			_pressed = false
 			if _stroking:
-				_stroke_line(_last_pos, event.position)
+				_apply_stroke(_last_pos, event.position)
 				_stroking = false
 			elif _press_pos.distance_to(event.position) < MAX_DRAG_DIST:
 				_handle_click(event.position)
@@ -39,9 +39,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			and bool(event.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		if not _stroking and _press_pos.distance_to(event.position) >= MAX_DRAG_DIST:
 			_stroking = true
-			_stroke_line(_press_pos, event.position)
-		elif _stroking:
-			_stroke_line(_last_pos, event.position)
+		if _stroking:
+			_apply_stroke(_last_pos, event.position)
 		if _stroking:
 			_last_pos = event.position
 
@@ -56,6 +55,25 @@ func _stroke_line(from_screen: Vector2, to_screen: Vector2) -> void:
 			continue
 		if dungeon.is_diggable(cell):
 			dungeon.mark_dig(cell)
+
+
+func _apply_stroke(from_screen: Vector2, to_screen: Vector2) -> void:
+	# 同一根"按住拖动"管道,按当前工具分派落子方式:
+	# 划线工具 → 沿路径一格格划;框选工具 → 拉一个矩形整片下单
+	if _active_tool == "box":
+		_box_select(from_screen, to_screen)
+	else:
+		_stroke_line(from_screen, to_screen)
+
+
+func _box_select(from_screen: Vector2, to_screen: Vector2) -> void:
+	# 框选:两个屏幕点各自转成格坐标,然后全部交给地牢的批量下单。
+	# 归一化在指令层(Dungeon)做,这里是输入层只负责"意图→格坐标"。
+	var a := _screen_to_cell(from_screen)
+	var b := _screen_to_cell(to_screen)
+	if a == Vector2i(-1, -1) or b == Vector2i(-1, -1):
+		return
+	dungeon.mark_dig_rect(a, b)
 
 
 func _handle_click(screen_pos: Vector2) -> void:

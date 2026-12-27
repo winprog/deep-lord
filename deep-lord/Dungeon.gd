@@ -18,9 +18,11 @@ var _blocks := {}
 var _markers := {}
 var _dig_orders: Array[Dictionary] = []   # 公告板:每单一张"卡",一卡多栏
 var _imps: Array[Node3D] = []
+var _job_strategy: Callable              # 取单策略槽位(可替换),_ready 里默认绑最近优先
 
 
 func _ready() -> void:
+	_job_strategy = _strategy_nearest   # 默认策略:曼哈顿距离最近
 	_build_grid()
 	_carve_start_room()
 	_build_blocks()
@@ -114,7 +116,28 @@ func mark_dig(cell: Vector2i) -> bool:
 	return true
 
 
+## 框选批量下单:矩形内所有 DIRT 格一次性入队。
+## 归一化(min/max)在此处做——从右下往左上拖、反着拖,遍历域都一样。
+## 单格护盾 mark_dig 幂等:重复框住的格直接跳过,无需额外去重。
+func mark_dig_rect(a: Vector2i, b: Vector2i) -> int:
+	var x0 := mini(a.x, b.x)
+	var x1 := maxi(a.x, b.x)
+	var y0 := mini(a.y, b.y)
+	var y1 := maxi(a.y, b.y)
+	var count := 0
+	for y in range(y0, y1 + 1):
+		for x in range(x0, x1 + 1):
+			if mark_dig(Vector2i(x, y)):
+				count += 1
+	return count
+
+
 func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
+	# ── 世界规则层(固定在 Dungeon,任何策略都躲不掉)────────────────
+	# 1.状态闸:还在挖状态?
+	# 2.认领闸:同单认领人数未满?
+	# 3.可达闸:单旁存在可站的空地邻居?(封闭砖直接剔,没有小鬼对着它徘徊)
+	var candidates: Array[Dictionary] = []
 	for order in _dig_orders:
 		var cell: Vector2i = order["cell"]
 		# 懒查询:这张单的土是否还是"在挖状态"?已被别人挖空就跳过
@@ -124,15 +147,51 @@ func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 		var claimed: Array = order["claimed_by"]
 		if claimed.size() >= CLAIM_CAP:
 			continue
+		# 可达性闸:单旁边连一个能站人的空地都没有 → 封闭砖,直接下榜
 		var approach := _nearest_walkable_neighbor(cell)
 		if approach == Vector2i(-1, -1):
 			continue
-		var path := find_path(from_cell, approach)
-		if path.is_empty():
-			continue
-		claimed.append(imp)   # 登记认领:小鬼实例本身进名单,无需额外ID
-		return {"order": cell, "path": path}
-	return {}
+		candidates.append({
+			"cell": cell,
+			"claimed": claimed,
+		})
+	if candidates.is_empty():
+		return {}
+	# ── 策略层(可替换槽位):从合法候选中挑一张 ─────────────────
+	var chosen: Dictionary = _job_strategy.call(from_cell, candidates)
+	# 策略也可能"全部放弃"(预留:高级策略应在无合适单时主动放行),空手而归
+	if chosen.is_empty():
+		return {}
+	var chosen_cell: Vector2i = chosen["cell"]
+	# 对策略挑中的这一张,才做昂贵的 BFS 路径(不为所有候选都算路)
+	var chosen_approach := _nearest_walkable_neighbor(chosen_cell)
+	var path := find_path(from_cell, chosen_approach)
+	if path.is_empty():
+		return {}
+	var chosen_claimed: Array = chosen["claimed"]
+	chosen_claimed.append(imp)   # 登记认领:小鬼实例本身进名单,无需额外ID
+	return {"order": chosen_cell, "path": path}
+
+
+## 默认选单策略:曼哈顿距离最近优先。
+## Callable 槽位的用法:策略 = 一个函数引用,签名固定 (from_cell, candidates) → 返回选中的卡。
+## 换策略 = 给 _job_strategy 赋一个新 Callable,世界规则(三道闸)一行都不用改。
+func _strategy_nearest(from_cell: Vector2i, candidates: Array[Dictionary]) -> Dictionary:
+	var best: Dictionary = candidates[0]
+	var best_dist := 0x7fffffff
+	for card in candidates:
+		var cell: Vector2i = card["cell"]
+		var dist := absi(cell.x - from_cell.x) + absi(cell.y - from_cell.y)
+		if dist < best_dist:
+			best_dist = dist
+			best = card
+	return best
+
+
+## 公开旋钮:更换取单策略。策略 = 一个 Callable,签名 (from_cell, candidates) → 选中的卡。
+## 世界规则(状态/认领/可达三道闸)在 fetch_job 内固定,换策略只影响"挑哪张",这就是"换表不换房"。
+func set_job_strategy(strategy: Callable) -> void:
+	_job_strategy = strategy
 
 
 func _get_order(cell: Vector2i) -> Variant:
