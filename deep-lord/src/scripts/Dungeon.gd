@@ -9,9 +9,9 @@ const DIRT_WORK := 1.0   # 一块土的总工作量(土的量,与小鬼能力无
 const CLAIM_CAP := 2     # 同一块土最多被几只小鬼认领(公告板"认领闸门",同单认领总量上限)
 const IMP_SPEED := 3.0
 
-const BlockScene := preload("res://Block.tscn")
-const DigMarkerScene := preload("res://DigMarker.tscn")
-const ImpScene := preload("res://Imp.tscn")
+const BlockScene := preload("res://src/scenes/Block.tscn")
+const DigMarkerScene := preload("res://src/scenes/DigMarker.tscn")
+const ImpScene := preload("res://src/scenes/Imp.tscn")
 
 var _grid := PackedInt32Array()
 var _blocks := {}

@@ -27,7 +27,7 @@ var _spawns: Array[Vector2i] = [
 
 
 func _initialize() -> void:
-	var packed: PackedScene = load("res://World.tscn")
+	var packed: PackedScene = load("res://src/scenes/World.tscn")
 	world = packed.instantiate()
 	root.add_child(world)
 	dungeon = world.get_node("Dungeon")

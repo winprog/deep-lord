@@ -1,9 +1,9 @@
 [gd_scene format=3 uid="uid://doa42q3s0dd41"]
 
-[ext_resource type="Script" uid="uid://dxd1aeejwuhok" path="res://OrbitCamera.gd" id="1_orbitscript"]
-[ext_resource type="Script" path="res://World.gd" id="2_world"]
-[ext_resource type="Script" path="res://Dungeon.gd" id="3_dungeon"]
-[ext_resource type="Script" path="res://ToolPanel.gd" id="4_toolpanel"]
+[ext_resource type="Script" uid="uid://dxd1aeejwuhok" path="res://src/scripts/OrbitCamera.gd" id="1_orbitscript"]
+[ext_resource type="Script" path="res://src/scripts/World.gd" id="2_world"]
+[ext_resource type="Script" path="res://src/scripts/Dungeon.gd" id="3_dungeon"]
+[ext_resource type="Script" path="res://src/scripts/ToolPanel.gd" id="4_toolpanel"]
 
 [node name="World" type="Node3D" unique_id=1549973730]
 script = ExtResource("2_world")
