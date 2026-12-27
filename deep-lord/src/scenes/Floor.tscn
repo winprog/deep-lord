@@ -1,0 +1,13 @@
+[gd_scene format=3]
+
+[ext_resource type="Texture2D" path="res://src/assets/textures/floor_dirt.png" id="1_floortex"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_floor"]
+albedo_texture = ExtResource("1_floortex")
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(1, 0.1, 1)
+material = SubResource("StandardMaterial3D_floor")
+
+[node name="Floor" type="MeshInstance3D"]
+mesh = SubResource("BoxMesh_floor")

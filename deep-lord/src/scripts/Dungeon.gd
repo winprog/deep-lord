@@ -10,11 +10,13 @@ const CLAIM_CAP := 2     # 同一块土最多被几只小鬼认领(公告板"认
 const IMP_SPEED := 3.0
 
 const BlockScene := preload("res://src/scenes/Block.tscn")
+const FloorScene := preload("res://src/scenes/Floor.tscn")
 const DigMarkerScene := preload("res://src/scenes/DigMarker.tscn")
 const ImpScene := preload("res://src/scenes/Imp.tscn")
 
 var _grid := PackedInt32Array()
 var _blocks := {}
+var _floors := {}
 var _markers := {}
 var _dig_orders: Array[Dictionary] = []   # 公告板:每单一张"卡",一卡多栏
 var _imps: Array[Node3D] = []
@@ -44,11 +46,29 @@ func _build_blocks() -> void:
 		for x in GRID:
 			var cell := Vector2i(x, z)
 			if _grid[z * GRID + x] != DIRT:
+				_place_floor(cell)
 				continue
 			var block := BlockScene.instantiate()
 			add_child(block)
 			block.position = _cell_to_local(cell)
 			_blocks[cell] = block
+
+
+## 地皮在 cell 上铺一层"土面"薄片。挖空后的土块回归同一片地表,不再露出虚空。
+## 地皮是纯视觉层:状态账本仍是 EMPTY(可通行),BFS/出生都不受影响。
+## 每格按网格坐标错开纹理采样(uv1_offset),让整片地面成为一张连续大纹理,
+## 修"格子交界割裂感":相邻格各显同一张图的相邻切片,接缝纹理连贯。
+func _place_floor(cell: Vector2i) -> void:
+	if _floors.has(cell):
+		return
+	var floor := FloorScene.instantiate()
+	add_child(floor)
+	floor.position = _cell_to_local(cell) + Vector3(0, -0.45, 0)
+	var mat: BaseMaterial3D = floor.mesh.surface_get_material(0)
+	var inst: BaseMaterial3D = mat.duplicate()
+	inst.uv1_offset = Vector3(cell.x as float, 0.0, cell.y as float)
+	floor.material_override = inst
+	_floors[cell] = floor
 
 
 func spawn_imp(cell: Vector2i) -> bool:
@@ -217,6 +237,7 @@ func dig_at(cell: Vector2i) -> void:
 	if block:
 		_blocks.erase(cell)
 		block.queue_free()
+	_place_floor(cell)   # 挖空的土块回归地面:留一层地皮,不再一眼看到虚空
 	_hide_marker(cell)
 	_clear_claims(cell)
 
