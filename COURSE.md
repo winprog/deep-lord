@@ -383,6 +383,6 @@ func dig_at(cell: Vector2i) -> void:
 | 环境 | Godot 升级 4.8 | 换机 Windows,引擎 4.7.2→4.8,项目锁定 4.8 | `ff033ce` |
 | 第3课 | 指挥权与执行权分离 | 点击下单+小鬼BFS寻路执行挖土 | `394c9d4` (+加餐 `98f3234`) |
 | 第4课 | 多小鬼并发(公告板认领) | 取单策略升级:Pop私吞→Claim公告板,一单多鬼,`dig_at`幂等/懒查询/幽灵引用容错;迭代修复穿墙/斜线(站位账本同步+双守卫) | `b87574f` |
-| 第5课 | 框选一片下单 + 取单策略换表不换房 | 框选批量下单(归一化/幂等),策略模式槽位 `_job_strategy`(Callable 一等策略),可达性硬闸,需求池 REQUIREMENTS.md 建立;headless E2E 七阶段全绿 | `pending` |
+| 第5课 | 框选一片下单 + 取单策略换表不换房 | 框选批量下单(归一化/幂等),策略模式槽位 `_job_strategy`(Callable 一等策略),可达性硬闸,需求池 REQUIREMENTS.md 建立;headless E2E 七阶段全绿 | `ed18f0e` |
 
 > 提示:每学完一课,回来更新这张表,顺便 git commit,养成肌肉记忆。
