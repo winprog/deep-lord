@@ -12,7 +12,7 @@ Windows 上需要安装 3 件事 + 2 项配置:
 
 | 序号 | 装什么 | 用途 | 版本要求 |
 |---|---|---|---|
-| 1 | GitHub 账号 | 拉取代码、续课 | 自备 GitHub 账号 |
+| 1 | GitHub 账号 | 拉取代码、续课 | winprog 账号 |
 | 2 | Git for Windows | 版本管理 | 任意较新版本 |
 | 3 | Godot 4.8 | 游戏引擎(标准版,不用 .NET 版) | **4.8 stable**(必须与项目一致) |
 | 4 | SSH 密钥 | 让 GitHub 认识这台新电脑 | 程序自动生成 |
@@ -46,10 +46,10 @@ git --version
 SSH 密钥 = 这台新电脑进入 GitHub 的“通行证”。生成是一次性的,生成后复制到 GitHub 即可。
 
 1. 打开 **Git Bash**(开始菜单搜 “Git Bash”)
-2. 生成密钥(邮箱用你的 GitHub 邮箱 student@example.com):
+2. 生成密钥(邮箱用你的 GitHub 邮箱 xuelei77@hotmail.com):
 
 ```bash
-ssh-keygen -t ed25519 -C "student@example.com"
+ssh-keygen -t ed25519 -C "xuelei77@hotmail.com"
 ```
 
 - 回车三次即可(不设密码;若设密码,则以后每次 push 都要输)
@@ -61,7 +61,7 @@ cat ~/.ssh/id_ed25519.pub
 
 4. 复制输出的一大串内容
 5. 打开 GitHub → 右上角头像 → **Settings → SSH and GPG keys → New SSH key**
-   - Title 随意,如 `dl-student-Windows`
+   - Title 随意,如 `winprog-Windows`
    - Key:粘贴刚复制的内容
 6. 测试是否绑定成功:
 
@@ -69,7 +69,7 @@ cat ~/.ssh/id_ed25519.pub
 ssh -T git@github.com
 ```
 
-看到 `Hi dl-student! You've successfully authenticated` 即成功。
+看到 `Hi winprog! You've successfully authenticated` 即成功。
 
 ---
 
@@ -91,13 +91,13 @@ ssh -T git@github.com
 
 ```bash
 cd /d/GameTools        # 举例:Git Bash 里 Windows 的 D:\ 写作 /d/
-git clone git@github.com:dl-student/deep-lord.git
+git clone git@github.com:winprog/deep-lord.git
 ```
 
 如果 SSH 通道不通(公司网络挡 22 端口),可用 HTTPS 代替:
 
 ```bash
-git clone https://github.com/dl-student/deep-lord.git
+git clone https://github.com/winprog/deep-lord.git
 ```
 
 > 之后每次提交都会用到这个仓库。**务必只用 SSH 或 HTTPS 其中一种方式,别混用**(git 会因 origin 地址不一致冲突)。

@@ -41,7 +41,7 @@
 |---|---|
 | 项目名 | DeepLord(深领主) |
 | 引擎 | Godot 4.8(Forward Plus 渲染 + Jolt 物理,2026-12-10 由 4.7.2 升级而来) |
-| 身份 | git 提交人固定为 dl-student `<student@example.com>`(课程级配置) |
+| 身份 | git 提交人固定为 winprog `<xuelei77@hotmail.com>`(课程级配置) |
 | 语言 | GDScript(仅熟悉场景/节点即可上手) |
 | 游戏类型 | 3D 俯视角地牢领主模拟,类《地下城守护者》 |
 | 核心玩法(最终) | 指挥小怪物铺地板/挖土 → 巢穴/练兵场等房间 → 领主附身小鬼双视角 |

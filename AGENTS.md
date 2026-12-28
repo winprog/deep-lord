@@ -60,9 +60,9 @@ deep-lord/
 ## 4. git 纪律(学生明确要求的版本机制)
 
 - **每课必提交**,提交信息格式:`第N课:标题 — 说明`
-- git 身份已固定为:dl-student `<student@example.com>`(本仓库级配置,勿改全局)
+- git 身份已固定为:winprog `<xuelei77@hotmail.com>`(本仓库级配置,勿改全局)
 - `.godot/` 缓存已忽略;脚本 `.uid` 文件(资源身份证)必须提交,勿删勿忽略
-- **远程仓库已配置**:origin → `git@github.com:dl-student/deep-lord.git`,提交前先 `git pull`(有冲突先解决再提交)
+- **远程仓库已配置**:origin → `git@github.com:winprog/deep-lord.git`,提交前先 `git pull`(有冲突先解决再提交)
 - 未推送时可用 `git commit --amend` 并入上一课;已推送后禁止改写历史
 
 ## 5. 已踩的坑(遇到症状直接对号入座)
@@ -139,12 +139,12 @@ deep-lord/
 - 所有教学产物都已进 git,换会话、换目录、甚至换了项目文件夹,`git log` 都能捞回历史
 
 **真正换电脑(已完成):**
-- 远程仓库已配好:`origin → git@github.com:dl-student/deep-lord.git`
+- 远程仓库已配好:`origin → git@github.com:winprog/deep-lord.git`
 - **Windows 从零安装:** 照 `SETUP_WINDOWS.md`,先装 Git + Godot 4.8 + 配 SSH,再继续
 - 新电脑换机三步:
 ```
 1. 新电脑生成 SSH key & 绑定 GitHub 账号(或用 https + token)
-2. 新电脑:git clone https://github.com/dl-student/deep-lord.git 或 git@github.com:dl-student/deep-lord.git
+2. 新电脑:git clone https://github.com/winprog/deep-lord.git 或 git@github.com:winprog/deep-lord.git
 3. 读 AGENTS.md + COURSE.md → 按第 0 节四步接手
 ```
 
