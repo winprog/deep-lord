@@ -418,6 +418,16 @@ func dig_at(cell: Vector2i) -> void:
 
 - `_lesson4_check` / `_lesson5_check` / `_diag_work` 全链路退出码 0(视觉层纯增量,状态账本未动,零回归)
 
+### 加餐后续迭代:选中标记 z-fighting 根治(2026-12-28,`本项目_rules.md` 同期立规)
+
+> **症状**:加餐 F4 的通体发光标记(DigMarker 独立罩盒 1.0×1.14×1.0)与土块/地皮/相邻罩盒共面 **28 处**,深度缓冲震荡,「选中黄光闪烁/材质割裂」——学生实机反馈的渲染不稳定根因。
+> **诊断纪律**:先立可断言断言(红绿反馈),原样复现学生场景,探针确认两条路——① 缩小盒子避共面=保视觉(脆修补,被学生否决);② **根除第二个面**=把选中状态作为土块自身渲染属性,只画一次,物理上无共面。
+
+- **根治架构(学生拍板)**:删除独立 DigMarker 罩盒场景/脚本/shader 全套;下单不再 `new` 任何盒子,只调土块 `set_dig_selected(cell, selected)` 把状态写进土块材质 uniform;`block.gdshader` 在土块自己那组面上直接光黄——**零新增几何、零共面、接口语义不变**(`_show_marker`/`_hide_marker` 对外行为等价)
+- **Godot 技能线**:`uniform bool` shader 参数逐材质注入 + `material_override` 实例化防串块;Spatial Shader 的条件发光(选中浮亮/呼吸)保持加餐「通体一相」语义不破坏相邻格缝框感
+- **验收**:`_diag_marker_zgap.gd` 双硬断言通过——下单前后 MeshInstance3D 数量一字不差(零新增几何)+ 被选土块材质 `dig_selected==true`、未选土块为 false(状态在土块自身);L4/L5/DIAG 六脚本全量退出码 0,零回归
+- **归档**:禁止 for 循环批量跑命令(整链中断丢退出码),一律逐条独立命令 + 独立日志 + 退出码断言;规则固化于 `deep-lord/project_rules.md`
+
 ### 下一课预告卡(不变,向学生重申)
 
 > **第6课:《调度成本评估——从曼哈顿到"值不值得跑一趟"》**
@@ -437,5 +447,6 @@ func dig_at(cell: Vector2i) -> void:
 | 第4课 | 多小鬼并发(公告板认领) | 取单策略升级:Pop私吞→Claim公告板,一单多鬼,`dig_at`幂等/懒查询/幽灵引用容错;迭代修复穿墙/斜线(站位账本同步+双守卫) | `b87574f` |
 | 第5课 | 框选一片下单 + 取单策略换表不换房 | 框选批量下单(归一化/幂等),策略模式槽位 `_job_strategy`(Callable 一等策略),可达性硬闸,需求池 REQUIREMENTS.md 建立;headless E2E 七阶段全绿 | `ed18f0e` |
 | 第5课+加餐 | 美术与表现:真实的土 + 暗黑地牢风 + 选中标记 | 挖空留土面(F1 纯视觉地皮)+ 真实泥土贴图(F2 ComfyUI 资产管线)+ 暗黑地牢氛围(F3 WorldEnvironment)+ 选中标记五轮迭代(F4 通体 shader 发光);L4/L5/DIAG 全链路零回归 | `b63a451` |
+| 第5课+加餐·2 | 选中标记 z-fighting 根治 | 删除独立罩盒,选中状态并入土块自身 shader 单次绘制,物理消除共面;`_diag_marker_zgap` 断言零新增几何+状态注入正确;全部六脚本退出码 0,零回归;project_rules.md 立规(禁 for 批量) | `a5d67f0` |
 
 > 提示:每学完一课,回来更新这张表,顺便 git commit,养成肌肉记忆。

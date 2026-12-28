@@ -11,13 +11,11 @@ const IMP_SPEED := 3.0
 
 const BlockScene := preload("res://src/scenes/Block.tscn")
 const FloorScene := preload("res://src/scenes/Floor.tscn")
-const DigMarkerScene := preload("res://src/scenes/DigMarker.tscn")
 const ImpScene := preload("res://src/scenes/Imp.tscn")
 
 var _grid := PackedInt32Array()
 var _blocks := {}
 var _floors := {}
-var _markers := {}
 var _dig_orders: Array[Dictionary] = []   # 公告板:每单一张"卡",一卡多栏
 var _imps: Array[Node3D] = []
 var _job_strategy: Callable              # 取单策略槽位(可替换),_ready 里默认绑最近优先
@@ -132,7 +130,7 @@ func mark_dig(cell: Vector2i) -> bool:
 		"work": DIRT_WORK,
 		"claimed_by": [],      # 认领名单:谁来干这单,把谁登记进来
 	})
-	_show_marker(cell)
+	_set_dig_selected(cell, true)
 	return true
 
 
@@ -238,7 +236,6 @@ func dig_at(cell: Vector2i) -> void:
 		_blocks.erase(cell)
 		block.queue_free()
 	_place_floor(cell)   # 挖空的土块回归地面:留一层地皮,不再一眼看到虚空
-	_hide_marker(cell)
 	_clear_claims(cell)
 
 
@@ -313,19 +310,11 @@ func _is_walkable(cell: Vector2i) -> bool:
 	return _grid[cell.y * GRID + cell.x] == EMPTY
 
 
-# --- 视觉辅助:待挖黄罩子 ---
+# --- 视觉状态:选中黄光直接打进土块自身渲染 ---
 
-func _show_marker(cell: Vector2i) -> void:
-	if _markers.has(cell):
-		return
-	var marker := DigMarkerScene.instantiate()
-	add_child(marker)
-	marker.position = _cell_to_local(cell)
-	_markers[cell] = marker
-
-
-func _hide_marker(cell: Vector2i) -> void:
-	var marker = _markers.get(cell)
-	if marker:
-		_markers.erase(cell)
-		marker.queue_free()
+## 下单点亮、挖空熄灭。不再挂独立黄罩盒:选中态只是土块材质的一个
+## uniform,渲染脚本里就地混黄光。土块就一组面,无第二张共面可打。
+func _set_dig_selected(cell: Vector2i, selected: bool) -> void:
+	var block: Node3D = _blocks.get(cell)
+	if block != null:
+		block.call("set_dig_selected", selected)

@@ -1,19 +1,15 @@
 [gd_scene format=3]
 
-[ext_resource type="Texture2D" path="res://src/assets/textures/wall_dirt.png" id="2_wall"]
-
-[sub_resource type="StandardMaterial3D" id="Material_wall"]
-albedo_texture = ExtResource("2_wall")
+[ext_resource type="Script" path="res://src/scripts/Block.gd" id="1_block"]
 
 [sub_resource type="BoxMesh" id="Box_body"]
 size = Vector3(1, 0.95, 1)
-material = SubResource("Material_wall")
 
 [sub_resource type="BoxMesh" id="Box_top"]
 size = Vector3(1, 0.06, 1)
-material = SubResource("Material_wall")
 
 [node name="Block" type="Node3D"]
+script = ExtResource("1_block")
 
 [node name="Body" type="MeshInstance3D" parent="."]
 mesh = SubResource("Box_body")
