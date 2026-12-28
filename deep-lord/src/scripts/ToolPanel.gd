@@ -8,6 +8,7 @@ signal tool_selected(tool_id: String)
 const TOOLS := {
 	"imp": "召唤小鬼",
 	"box": "框选挖土",
+	"pave": "铺领地板",
 }
 
 var _active_id := ""

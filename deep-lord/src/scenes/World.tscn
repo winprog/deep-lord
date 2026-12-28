@@ -10,7 +10,7 @@ background_mode = 1
 background_color = Color(0.02, 0.022, 0.025, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.16, 0.145, 0.12, 1)
-ambient_light_energy = 0.4
+ambient_light_energy = 0.18
 fog_enabled = true
 fog_light_color = Color(0.06, 0.055, 0.05, 1)
 fog_density = 0.018
@@ -26,7 +26,7 @@ environment = SubResource("Environment_arena")
 [node name="SunLight" type="DirectionalLight3D" parent="." unique_id=94540568]
 transform = Transform3D(0.86602527, 0.38302252, -0.32139382, 0, 0.64278734, 0.7660447, 0.50000024, -0.66341406, 0.55667007, 0, 0, 0)
 light_color = Color(0.73, 0.66, 0.52, 1)
-light_energy = 0.45
+light_energy = 0.32
 shadow_enabled = true
 
 [node name="MainCamera" type="Camera3D" parent="." unique_id=2036627401]

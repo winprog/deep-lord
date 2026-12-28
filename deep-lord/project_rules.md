@@ -51,12 +51,18 @@
 
 ## 3. 本仓库常用命令(已按规范格式化)
 
+> **Godot 二进制路径(本机唯一,别再搜了)**:`/home/renxuelei/Downloads/software/linux/Godot_v4.8-stable_linux.x86_64`
+> `godot` 在 PATH 里**不存在**(只有 godot3,不合用)。任何 Godot 命令一律用下面这个变量(或直接写全路径):
+> ```bash
+> export GODOT=/home/renxuelei/Downloads/software/linux/Godot_v4.8-stable_linux.x86_64
+> ```
+
 ```bash
 # GDScript 语法检查(逐一检查新改/新增脚本)
-godot --headless --check-only --script res://src/scripts/Block.gd > /tmp/check_block.log 2>&1; echo "EXIT=$?" >> /tmp/check_block.log
+$GODOT --headless --check-only --script res://src/scripts/Block.gd > /tmp/check_block.log 2>&1; echo "EXIT=$?" >> /tmp/check_block.log
 
 # headless E2E 回归(退出码断言,0=通过)
-godot --headless --script res://tests/_diag_marker_zgap.gd > /tmp/diag_marker.log 2>&1; echo "EXIT=$?" >> /tmp/diag_marker.log
+$GODOT --headless --script res://tests/_diag_marker_zgap.gd > /tmp/diag_marker.log 2>&1; echo "EXIT=$?" >> /tmp/diag_marker.log
 ```
 
 E2E 诊断脚本全家桶:`_lesson4_check.gd / _lesson5_check.gd / _diag_work.gd / _diag_two_imps.gd / _diag_parallel.gd / _diag_marker_zgap.gd`(全绿 = 退出码 0)

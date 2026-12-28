@@ -5,8 +5,8 @@
 [sub_resource type="BoxMesh" id="Box_body"]
 size = Vector3(1, 0.95, 1)
 
-[sub_resource type="BoxMesh" id="Box_top"]
-size = Vector3(1, 0.06, 1)
+[sub_resource type="PlaneMesh" id="Plane_top"]
+size = Vector2(1, 1)
 
 [node name="Block" type="Node3D"]
 script = ExtResource("1_block")
@@ -15,5 +15,5 @@ script = ExtResource("1_block")
 mesh = SubResource("Box_body")
 
 [node name="Top" type="MeshInstance3D" parent="."]
-position = Vector3(0, 0.505, 0)
-mesh = SubResource("Box_top")
+position = Vector3(0, 0.535, 0)
+mesh = SubResource("Plane_top")

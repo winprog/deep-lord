@@ -84,10 +84,12 @@ func _handle_click(screen_pos: Vector2) -> void:
 	if dungeon.is_diggable(cell):
 		dungeon.mark_dig(cell)
 		return
-	# 空地:才轮到顶层工具接管(当前:召唤小鬼)
+	# 空地:才轮到顶层工具接管(当前:召唤小鬼/铺领地板)
 	match _active_tool:
 		"imp":
 			dungeon.spawn_imp(cell)
+		"pave":
+			dungeon.pave(cell)
 		_:
 			pass
 

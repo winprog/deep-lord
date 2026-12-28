@@ -1,14 +1,49 @@
 extends Node3D
 
-const GRID := 12
+const GRID := 20           # 地图边长:12→20 放大,领地扩张有了施展空间
 const DIRT := 1
 const QUEUED := 2
 const EMPTY := 0
 
 const DIRT_WORK := 1.0   # 一块土的总工作量(土的量,与小鬼能力无关)
+const PAVE_WORK := 1.0   # 一块领地板的总工作量(与土同量级;铺地=小鬼闲时自动行为)
 const CLAIM_CAP := 2     # 同一块土最多被几只小鬼认领(公告板"认领闸门",同单认领总量上限)
+const PAVE_CAP := 1      # 同一格领地板最多几只小鬼认领(一格只需一只,防两鬼叠站)
+## 挖:铺 认领分流比。取单时不是"挖单没抢空就别去铺",而是按配额动态分流:
+## 当前已认领土单的小鬼数 ÷ PAVE_DIG_RATIO = 本批允许去铺的最多人数。
+## 挖的配额永远多于铺的——铺的小鬼像影子一样跟在挖的进度后面,不会反超。
+const PAVE_DIG_RATIO := 3
 const IMP_SPEED := 3.0
 
+## 地面状态与色调(土块 → 野地 → 领地板):
+##  - WILD_TINT:     挖空后的野地裸土。挖空只是"露出地面",不是"铺好了地";
+##                   和领地板拉开色差,一眼分清哪是地、哪是自己铺的领地。
+##  - PAVE_HINT_TINT:已下单待铺的提示色。玩家点野地下单后亮起,表示"这格在排队"。
+##  - PAVED_TINT:    铺好的领地泥板=DK 式 2×2 泥砖拼板,中央镶红宝石(纯贴图图案)。
+const WILD_TINT := Color(0.78, 0.7, 0.55)
+const PAVE_HINT_TINT := Color(0.9, 0.82, 0.45)
+const PAVED_TINT := Color(1.0, 0.95, 0.85)
+
+## 石质绿光魔法石板:熔岩带架桥专用素材,现在不参与普通铺地。
+const BRIDGE_SLAB_TEX := "res://src/assets/textures/floor_paved.png"
+const BRIDGE_SLAB_GLOW := "res://src/assets/textures/floor_paved_glow.png"
+const BRIDGE_EMISSION := Color(0.2, 0.8, 0.42)
+const BRIDGE_EMISSION_MULT := 0.4
+
+## 领地氛围灯:地牢火把般的暖橙光罩住整个已征服地盘,与木地板色调同暖。
+const TERRITORY_LIGHT_COLOR := Color(0.9, 0.72, 0.4)
+const TERRITORY_LIGHT_ENERGY := 1.0
+const TERRITORY_LIGHT_RANGE := 9.0
+const TERRITORY_LIGHT_HEIGHT := 4.0
+
+## 临朝砖墙 + 火把间隔:紧贴领地的土块立面变砖墙,但火把不是每块都挂,
+## 用坐标哈希按间隔挑一批砖墙块在墙头支火把——DK 的"墙面间隔有照明"。
+const TORCH_HASH_A := 31
+const TORCH_HASH_B := 57
+const TORCH_INTERVAL := 4   # 砖墙哈希对 4 取模 == 0 → 这堵墙挂火把(约每 4 块一火)
+
+const FloorDirtTex := preload("res://src/assets/textures/floor_dirt.png")
+const FloorTerritoryTex := preload("res://src/assets/textures/floor_territory.png")
 const BlockScene := preload("res://src/scenes/Block.tscn")
 const FloorScene := preload("res://src/scenes/Floor.tscn")
 const ImpScene := preload("res://src/scenes/Imp.tscn")
@@ -16,9 +51,15 @@ const ImpScene := preload("res://src/scenes/Imp.tscn")
 var _grid := PackedInt32Array()
 var _blocks := {}
 var _floors := {}
-var _dig_orders: Array[Dictionary] = []   # 公告板:每单一张"卡",一卡多栏
+var _dig_orders: Array[Dictionary] = []   # 挖土公告板:每单一张"卡",一卡多栏
+var _pave_orders: Array[Dictionary] = []  # 铺地公告板:与挖土同一套认领/三道闸/策略,铺好落地才撤卡
 var _imps: Array[Node3D] = []
 var _job_strategy: Callable              # 取单策略槽位(可替换),_ready 里默认绑最近优先
+var _territory_light: OmniLight3D        # 领地氛围灯,位置/范围在 _process 里随领地漂移
+
+## 领主地板标记层:cell → true。与 _grid 正交——是否可通行看 _grid(EMPTY 即可走),
+## 是否归领主所有看 _paved。把两种事实塞进一个枚举会互相污染,分两层各管一事。
+var _paved := {}
 
 
 func _ready() -> void:
@@ -26,6 +67,25 @@ func _ready() -> void:
 	_build_grid()
 	_carve_start_room()
 	_build_blocks()
+	_refresh_wall_blocks()   # 出生房周边土块立刻变身砖墙+挂火把
+	_build_territory_light()
+
+
+## 领地氛围灯:挂在领地中心上方的一盏绿晕 OmniLight。
+## DK 式光照分布的核心——全局环境光调暗后,野地/墙面昏沉,
+## 已铺的领主地板由这盏随领地漂移的绿光罩着,一眼是"被征服的地盘"。
+## 位置每帧按全部领地块的质心慢慢滑动,不手动摆点、不写死坐标。
+func _build_territory_light() -> void:
+	_territory_light = OmniLight3D.new()
+	_territory_light.light_color = TERRITORY_LIGHT_COLOR
+	_territory_light.light_energy = TERRITORY_LIGHT_ENERGY
+	_territory_light.omni_range = TERRITORY_LIGHT_RANGE
+	add_child(_territory_light)
+
+
+func _process(_delta: float) -> void:
+	_auto_pave_scan()          # 空闲鬼自动铺地:紧跟挖空进度涓流下单
+	_update_territory_light()  # 领地光随质心漂移,随规模扩大光照范围
 
 
 func _build_grid() -> void:
@@ -37,6 +97,7 @@ func _carve_start_room() -> void:
 	for z in range(4, 8):
 		for x in range(4, 8):
 			_grid[z * GRID + x] = EMPTY
+			_paved[Vector2i(x, z)] = true   # 出生房=领主初始领地,默认已铺
 
 
 func _build_blocks() -> void:
@@ -54,19 +115,49 @@ func _build_blocks() -> void:
 
 ## 地皮在 cell 上铺一层"土面"薄片。挖空后的土块回归同一片地表,不再露出虚空。
 ## 地皮是纯视觉层:状态账本仍是 EMPTY(可通行),BFS/出生都不受影响。
-## 每格按网格坐标错开纹理采样(uv1_offset),让整片地面成为一张连续大纹理,
-## 修"格子交界割裂感":相邻格各显同一张图的相邻切片,接缝纹理连贯。
+## 颜色由 _floor_tint 按状态推导,三档只落在已有单面的材质色上,不叠第二个面——
+## 从物理上杜绝 z-fighting。幂等加持:已铺过野地的格子再被铺成领地时,原地改色。
+##
+## 两张地板共用同一套采样参数:一格顶面 = 一整张纹理铺满(PlaneMesh UV 0..1)。
+##   - 野地(floor_dirt):每格铺满同一张泥土地板纹理,无缝平铺成整片;
+##   - 领地板(floor_territory):DK 式"一格一块 2×2 泥砖+中央红宝石"的整图,
+##     每格独立铺满,一块板一颗红宝石,不再跨格拼图。红宝石只作贴图图案,
+##     emission 关闭,不做发光渲染。
 func _place_floor(cell: Vector2i) -> void:
+	var floor: Node3D
 	if _floors.has(cell):
-		return
-	var floor := FloorScene.instantiate()
-	add_child(floor)
-	floor.position = _cell_to_local(cell) + Vector3(0, -0.45, 0)
-	var mat: BaseMaterial3D = floor.mesh.surface_get_material(0)
-	var inst: BaseMaterial3D = mat.duplicate()
-	inst.uv1_offset = Vector3(cell.x as float, 0.0, cell.y as float)
-	floor.material_override = inst
-	_floors[cell] = floor
+		floor = _floors[cell]
+	else:
+		floor = FloorScene.instantiate()
+		add_child(floor)
+		floor.position = _cell_to_local(cell) + Vector3(0, -0.45, 0)
+		var mat: BaseMaterial3D = floor.mesh.surface_get_material(0)
+		var inst: BaseMaterial3D = mat.duplicate()
+		floor.material_override = inst
+		_floors[cell] = floor
+	var inst_mat := floor.material_override as BaseMaterial3D
+	if _paved.has(cell):
+		inst_mat.albedo_texture = FloorTerritoryTex
+		inst_mat.albedo_color = PAVED_TINT
+		inst_mat.uv1_offset = Vector3(0.0, 0.0, 0.0)   # 每格重复整图:一块板一颗红宝石
+		inst_mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
+		inst_mat.emission_enabled = false              # 红宝石是贴图图案,不发光渲染
+	else:
+		inst_mat.albedo_texture = FloorDirtTex
+		inst_mat.albedo_color = _floor_tint(cell)
+		inst_mat.uv1_offset = Vector3(0.0, 0.0, 0.0)   # 每格顶面铺满同一张野地纹理
+		inst_mat.uv1_scale = Vector3(1.0, 1.0, 1.0)
+		inst_mat.emission_enabled = false
+
+
+## 状态 → 色调 的推导:归主 = 领主石板,有待铺订单 = 提示色,其余挖空 = 野地。
+## 只读三张状态簿,不在此处写任何账——色调永远跟着状态走,不会各说各话。
+func _floor_tint(cell: Vector2i) -> Color:
+	if _paved.has(cell):
+		return PAVED_TINT
+	if _get_pave_order(cell) != null:
+		return PAVE_HINT_TINT
+	return WILD_TINT
 
 
 func spawn_imp(cell: Vector2i) -> bool:
@@ -113,6 +204,12 @@ func is_clear(cell: Vector2i) -> bool:
 	return _grid[cell.y * GRID + cell.x] == EMPTY
 
 
+func is_paved(cell: Vector2i) -> bool:
+	if not is_in_bounds(cell):
+		return false
+	return _paved.has(cell)
+
+
 func is_in_bounds(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < GRID and cell.y < GRID
 
@@ -150,11 +247,129 @@ func mark_dig_rect(a: Vector2i, b: Vector2i) -> int:
 	return count
 
 
+## 铺领地板(DK 领主模式)下单:领主地板只能从已有领地逐格向外扩张,禁止隔空圈地。
+## 三道闸:1. 目标格必须已是空地(没土、没在挖);2. 该格必须尚未铺过领地、也无重复单;
+##         3. 四邻里至少有一格已是领地(出生房 4..7 即初始领地,从这里起笔)。
+## 通过后就近贴一张铺地订单(提示色),让瞎逛的小鬼按订单去认领、走过去、干完——
+## 与挖土共用同一套公告板三道闸 + 认领 + 策略,只差订单种类。真正写 _paved 账
+## 发生在小鬼落地干完那一刻(pave_at,见执行层),下单本身绝不改账。
+## 只改色、不叠面,与 _place_floor 的零 z-fighting 约定一致。
+func pave(cell: Vector2i) -> bool:
+	if not is_in_bounds(cell):
+		return false
+	if _grid[cell.y * GRID + cell.x] != EMPTY:
+		return false
+	if _paved.has(cell):
+		return false
+	if _get_pave_order(cell) != null:
+		return false
+	if not _has_paved_neighbor(cell):
+		return false
+	_pave_orders.append({
+		"cell": cell,
+		"work": PAVE_WORK,
+		"claimed_by": [],      # 认领名单:一格一鬼,名单防呆
+	})
+	_place_floor(cell)         # 下单即亮提示色:这格在排队等铺,还不是领地
+	return true
+
+
+func _has_paved_neighbor(cell: Vector2i) -> bool:
+	for n in _neighbors(cell):
+		if _paved.has(n):
+			return true
+	return false
+
+
+## 自动铺地:自由小鬼紧跟挖土进度,自己动手把已挖空且贴着领地的格子铺成领主地板。
+## 玩家不做的事,小鬼会做——这正是 DK2 里领主工坊的手感:铲子一旦动起来,
+## 挖空的边缘就有人跟进铺地,不用玩家一趟趟手动点。
+##
+## 纪律一:【铺要在挖的总进度之后】。自动铺地只扫"已挖空(EMPTY)+邻接领地"的格,
+##         和手点一样走 pave() 的三道闸——土没挖空绝不上板,绝不会超前抢挖。
+## 纪律二:【涓流式】。每帧最多新增 AUTO_PAVE_BUDGET 张订单,任由公布牌就近认领。
+##         既保证"有活就有人接",又不挤占手点/框选的挖土节奏。
+## 纪律三:【零新增规则】。复用 pave() 的讲解与闸门,"玩家手点铺地"和"小鬼自主铺地"
+##         是同一条流水线,只不过后者连点单都省了。
+const AUTO_PAVE_BUDGET := 4   # 自动铺地涓流:每帧最多新增几张铺地订单
+
+func _auto_pave_scan() -> void:
+	var added := 0
+	for z in GRID:
+		for x in GRID:
+			if added >= AUTO_PAVE_BUDGET:
+				return
+			var cell := Vector2i(x, z)
+			if _grid[z * GRID + x] != EMPTY:
+				continue
+			if _paved.has(cell):
+				continue
+			if _get_pave_order(cell) != null:
+				continue
+			if not _has_paved_neighbor(cell):
+				continue
+			pave(cell)   # 与手点同一道闸:公开给出的三条纪律都在这里生效
+			added += 1
+
+
+## 领地氛围灯每帧跟随领地漂移:位置平滑滑向全体领地块的质心,
+## 光晕范围随领地块数缓慢变宽(设了上限,防全图通亮),但绿光始终罩着已征服的地盘。
+## 由 _process 驱动;领地尚未存在时(理论上只有开局一瞬)什么都不做。
+func _update_territory_light() -> void:
+	if _paved.is_empty():
+		return
+	var sum := Vector2.ZERO
+	for cell in _paved:
+		sum += Vector2(cell)
+	var centroid := sum / _paved.size()
+	var target_pos: Vector3 = _cell_to_local(
+		Vector2i(roundi(centroid.x), roundi(centroid.y))
+	) + Vector3(0, TERRITORY_LIGHT_HEIGHT, 0)
+	_territory_light.global_position = _territory_light.global_position.lerp(target_pos, 0.08)
+	_territory_light.omni_range = clampf(
+		TERRITORY_LIGHT_RANGE + _paved.size() * 0.12,
+		TERRITORY_LIGHT_RANGE,
+		TERRITORY_LIGHT_RANGE * 1.6
+	)
+
+
 func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 	# ── 世界规则层(固定在 Dungeon,任何策略都躲不掉)────────────────
-	# 1.状态闸:还在挖状态?
-	# 2.认领闸:同单认领人数未满?
-	# 3.可达闸:单旁存在可站的空地邻居?(封闭砖直接剔,没有小鬼对着它徘徊)
+	# 挖土单: 状态闸(还是 QUEUED?) + 认领闸(人数) + 可达闸(单旁有可站空地)
+	# 铺地单: 状态闸(格还空着且未归主) + 认领闸(一单一人) + 可达闸(格本身可站)
+	# 两类单共用同一认领表、同一道三道闸,只有订单种类字段不同——
+	# 取单按"认领配额"分流,不是二选一:
+	#   挖活还在进行时:允许去铺的配额 = 已认领土单的小鬼数 / PAVE_DIG_RATIO。
+	#       配额用完了就不再放铺,空闲小鬼一律补挖;配额有富余且铺地有单 → 才分人去铺。
+	#   挖活彻底结束(土单全清)时:铺军全上清尾,不再设限。
+	# 结果:只要还有土要挖,铺的永远追不上挖的——铺的小鬼像影子一样跟在后面。
+	var dig_candidates := _collect_dig_candidates()
+	var pave_candidates := _collect_pave_candidates()
+	var digging := _claimed_total(_dig_orders)
+	var paving := _claimed_total(_pave_orders)
+	var digging_busy := digging > 0 or not dig_candidates.is_empty()
+	if digging_busy:
+		var pave_quota := int(digging / float(PAVE_DIG_RATIO))
+		if pave_quota > paving and not pave_candidates.is_empty():
+			return _claim_from_candidates(from_cell, imp, pave_candidates)
+		if not dig_candidates.is_empty():
+			return _claim_from_candidates(from_cell, imp, dig_candidates)
+		return {}
+	if not pave_candidates.is_empty():
+		return _claim_from_candidates(from_cell, imp, pave_candidates)
+	return {}
+
+
+## 统计某类订单一共有多少只小鬼认领了(认领即"在册开工")
+func _claimed_total(orders: Array) -> int:
+	var total := 0
+	for order in orders:
+		total += (order["claimed_by"] as Array).size()
+	return total
+
+
+## 收集当前可领的挖土单(过了状态闸+认领闸+可达闸)
+func _collect_dig_candidates() -> Array[Dictionary]:
 	var candidates: Array[Dictionary] = []
 	for order in _dig_orders:
 		var cell: Vector2i = order["cell"]
@@ -171,8 +386,39 @@ func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 			continue
 		candidates.append({
 			"cell": cell,
+			"kind": "dig",
+			"approach": approach,
 			"claimed": claimed,
 		})
+	return candidates
+
+
+## 收集当前可领的铺地单(过了状态闸+认领闸+可达闸)
+func _collect_pave_candidates() -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	for order in _pave_orders:
+		var cell: Vector2i = order["cell"]
+		# 懒查询:这格是否已被别人铺好或归主?铺好就下榜,不派工人白跑
+		if _paved.has(cell):
+			continue
+		# 认领闸门:一格一鬼,满额不再接客
+		var claimed: Array = order["claimed_by"]
+		if claimed.size() >= PAVE_CAP:
+			continue
+		# 可达性闸:格本身已是空地可站,站上去即开工;邻接领地下单时已验过
+		if not _is_walkable(cell):
+			continue
+		candidates.append({
+			"cell": cell,
+			"kind": "pave",
+			"approach": cell,
+			"claimed": claimed,
+		})
+	return candidates
+
+
+## 从候选池里走"策略挑选 → BFS路径 → 登记认领"公共闭环
+func _claim_from_candidates(from_cell: Vector2i, imp: Node3D, candidates: Array[Dictionary]) -> Dictionary:
 	if candidates.is_empty():
 		return {}
 	# ── 策略层(可替换槽位):从合法候选中挑一张 ─────────────────
@@ -182,13 +428,13 @@ func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 		return {}
 	var chosen_cell: Vector2i = chosen["cell"]
 	# 对策略挑中的这一张,才做昂贵的 BFS 路径(不为所有候选都算路)
-	var chosen_approach := _nearest_walkable_neighbor(chosen_cell)
+	var chosen_approach: Vector2i = chosen["approach"]
 	var path := find_path(from_cell, chosen_approach)
 	if path.is_empty():
 		return {}
 	var chosen_claimed: Array = chosen["claimed"]
 	chosen_claimed.append(imp)   # 登记认领:小鬼实例本身进名单,无需额外ID
-	return {"order": chosen_cell, "path": path}
+	return {"order": chosen_cell, "path": path, "kind": chosen["kind"]}
 
 
 ## 默认选单策略:曼哈顿距离最近优先。
@@ -219,6 +465,13 @@ func _get_order(cell: Vector2i) -> Variant:
 	return null
 
 
+func _get_pave_order(cell: Vector2i) -> Variant:
+	for order in _pave_orders:
+		if order["cell"] == cell:
+			return order
+	return null
+
+
 # --- 执行层:小鬼挖土 ---
 
 func get_block_at(cell: Vector2i) -> Node3D:
@@ -235,7 +488,7 @@ func dig_at(cell: Vector2i) -> void:
 	if block:
 		_blocks.erase(cell)
 		block.queue_free()
-	_place_floor(cell)   # 挖空的土块回归地面:留一层地皮,不再一眼看到虚空
+	_place_floor(cell)   # 挖空的土块回归野地色:留一层地皮,不再一眼看到虚空
 	_clear_claims(cell)
 
 
@@ -245,6 +498,39 @@ func _clear_claims(cell: Vector2i) -> void:
 		if _dig_orders[i]["cell"] == cell:
 			_dig_orders.remove_at(i)
 			return
+
+
+# 铺地订单干完(格子落地)那一刻撤卡:只撤自己这一类的卡,不碰挖土单
+func _clear_pave_claims(cell: Vector2i) -> void:
+	for i in _pave_orders.size():
+		if _pave_orders[i]["cell"] == cell:
+			_pave_orders.remove_at(i)
+			return
+
+
+# 小鬼把工作做完,领地才正式落地:写领地归属账 + 覆写就地地毯为石板色 + 撤单。
+# 懒查询的最后一站——即使没人下单,领主直接宣示主权也走这里,不另开门路。
+func pave_at(cell: Vector2i) -> void:
+	if not is_in_bounds(cell):
+		return
+	if _grid[cell.y * GRID + cell.x] != EMPTY:
+		return
+	if _paved.has(cell):
+		_clear_pave_claims(cell)   # 已归主就不用再铺,顺手清掉残留订单
+		return
+	_paved[cell] = true
+	_place_floor(cell)             # 原地改色为石板,由 _floor_tint 推导
+	_refresh_wall_blocks()         # 领地扩张 → 邻接土块可能升级为临朝砖墙
+	_clear_pave_claims(cell)
+
+
+# 铺地工作进度条:小鬼施工期间把提示色逐步推移向石板色,干完即定格。
+# 只改材质色,不叠面(零 z-fighting);进度归零由小鬼自己调 pave_at 收尾。
+func set_pave_progress(cell: Vector2i, ratio: float) -> void:
+	if not _floors.has(cell):
+		return
+	var inst_mat: BaseMaterial3D = _floors[cell].material_override as BaseMaterial3D
+	inst_mat.albedo_color = PAVE_HINT_TINT.lerp(PAVED_TINT, ratio)
 
 
 # --- 寻路(BFS) ---
@@ -318,3 +604,52 @@ func _set_dig_selected(cell: Vector2i, selected: bool) -> void:
 	var block: Node3D = _blocks.get(cell)
 	if block != null:
 		block.call("set_dig_selected", selected)
+
+
+# --- DK 临朝砖墙:领地周边的土块立面变砖墙,间隔墙头挂火把 ---
+
+## 全量刷新所有土块的临朝状态:砖墙 + 火把统一在这里算。
+## 出生房落成、每块新领地落地时都会调一次;遍历 20×20 全图,
+## 事件驱动(非每帧),400 格的 O(n) 开销可以忽略。
+## 顶面宝石纹的判定是"传染式"的——
+## 第一层:直接四邻着领地的土块是临朝砖墙(顶面宝石纹);
+## 第二层:自己没贴领地、但四邻里夹着 ≥2 块宝石顶(领地板或临朝土块)的
+##         土块是"拐角",顶面也该补上宝石纹。逐轮迭代到稳定,角块才不漏。
+func _refresh_wall_blocks() -> void:
+	var changed := true
+	while changed:
+		changed = false
+		for cell in _blocks:
+			var block: Node3D = _blocks[cell]
+			if block == null:
+				continue
+			var wall := _is_territory_front(cell)
+			var torch := wall and _wants_torch(cell)
+			if block.get("_wall") != wall or block.get("_torch") != torch:
+				block.call("set_wall_mode", wall, torch)
+				changed = true
+
+
+## 临朝判定:直接邻接领地,或夹在两块宝石顶之间形成拐角。
+## 宝石顶来源统一算"领地 + 已临朝土块",两者一起数——
+## 拐角土块自己没贴领地,但视觉上夹在两块宝石顶中间,顶面也应该连贯。
+const CORNER_GEM_MIN := 2  # 四邻中至少几块宝石顶,才够得上"拐角"
+
+func _is_territory_front(cell: Vector2i) -> bool:
+	if _has_paved_neighbor(cell):
+		return true
+	var gems := 0
+	for n in _neighbors(cell):
+		if _paved.has(n):
+			gems += 1
+			continue
+		var nb: Node3D = _blocks.get(n)
+		if nb != null and nb.get("_wall"):
+			gems += 1
+	return gems >= CORNER_GEM_MIN
+
+
+## 火把间隔:砖墙块用坐标做线性哈希,对 TORCH_INTERVAL 取模归零的挂火把。
+## 哈希(A*x + B*y)让同一排砖墙不会整排全亮,而是错落分布,像 DK 插在墙上的火。
+func _wants_torch(cell: Vector2i) -> bool:
+	return (cell.x * TORCH_HASH_A + cell.y * TORCH_HASH_B) % TORCH_INTERVAL == 0

@@ -90,7 +90,7 @@ func _run_interact_regression() -> bool:
 		return true
 
 	var cam: Camera3D = world_node.get_viewport().get_camera_3d()
-	var center_scr: Vector2 = cam.unproject_position(Vector3(0, 0.5, 0))
+	var center_scr: Vector2 = cam.unproject_position(dungeon_node.cell_to_local(Vector2i(5, 5)))
 	var imps_before: int = (dungeon_node.get("_imps") as Array).size()
 	world_node._handle_click(center_scr)
 	var imps_after: int = (dungeon_node.get("_imps") as Array).size()
