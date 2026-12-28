@@ -448,5 +448,6 @@ func dig_at(cell: Vector2i) -> void:
 | 第5课 | 框选一片下单 + 取单策略换表不换房 | 框选批量下单(归一化/幂等),策略模式槽位 `_job_strategy`(Callable 一等策略),可达性硬闸,需求池 REQUIREMENTS.md 建立;headless E2E 七阶段全绿 | `ed18f0e` |
 | 第5课+加餐 | 美术与表现:真实的土 + 暗黑地牢风 + 选中标记 | 挖空留土面(F1 纯视觉地皮)+ 真实泥土贴图(F2 ComfyUI 资产管线)+ 暗黑地牢氛围(F3 WorldEnvironment)+ 选中标记五轮迭代(F4 通体 shader 发光);L4/L5/DIAG 全链路零回归 | `b63a451` |
 | 第5课+加餐·2 | 选中标记 z-fighting 根治 | 删除独立罩盒,选中状态并入土块自身 shader 单次绘制,物理消除共面;`_diag_marker_zgap` 断言零新增几何+状态注入正确;全部六脚本退出码 0,零回归;project_rules.md 立规(禁 for 批量) | `92d7185` |
+| 第5课+加餐·2b | 选中标记观感定稿 | 黄膜改亮度归一(只偏色不压暗),EMISSION 降为暗面补光,纹理不再被冲成纯黄;BLD 回归全绿,GDScript/shaders 接口零改动 | `22f0aa7` |
 
 > 提示:每学完一课,回来更新这张表,顺便 git commit,养成肌肉记忆。
