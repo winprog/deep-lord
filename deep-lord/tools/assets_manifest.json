@@ -1,21 +1,23 @@
 {
   "说明": "DeepLord 纹理资产台账:每张图必须有户口,登记生成方式/能否再生/用途。未登记图不得进游戏。",
   "生成器": {
-    "gen_textures.py": "程序化生成(砖墙/领地/火把系列),可无头重跑: python3 tools/gen_textures.py",
+    "gen_textures.py": "程序化生成(领地宝石/火把系列),可无头重跑: python3 tools/gen_textures.py",
+    "gen_brick_comfyui.py": "AI 生成(红粘土砖墙,ComfyUI),依赖本机 ComfyUI 8188 端口,无缝镜像后处理",
+    "gen_territory_comfyui.py": "AI 生成(领地石头砖地板,ComfyUI)+复用 draw_gem 叠中央红宝石,无缝镜像后处理",
     "gen_pave.py": "AI 生成(石板桥面,ComfyUI),依赖外部服务",
     "手工": "无脚本资源,不可再生,修改会丢失"
   },
   "墙体": [
-    {"文件": "wall_brick.png", "用途": "砖墙,临朝土块离地立面", "生成": "gen_textures.py", "可再生成": true, "世代": "老红粘土砖 12 层(2026-12-29)"},
-    {"文件": "wall_brick_torch.png", "用途": "挂火把砖墙,BRICK_TORCH_TEX", "生成": "gen_textures.py", "可再生成": true, "世代": "同 wall_brick + 四立面画火把(2026-12-29)"},
+    {"文件": "wall_brick.png", "用途": "砖墙,临朝土块离地立面", "生成": "gen_brick_comfyui.py", "可再生成": true, "世代": "AI 红粘土砖(SD1.5,2026-12-29 二次生成)"},
+    {"文件": "wall_brick_torch.png", "用途": "挂火把砖墙,BRICK_TORCH_TEX", "生成": "gen_brick_comfyui.py", "可再生成": true, "世代": "AI 砖墙 + 复用 gen_textures.make_brick_torch 画火把"},
     {"文件": "wall_dirt.png", "用途": "土墙 DIRT_TEX", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"}
   ],
   "地板": [
     {"文件": "floor_dirt.png", "用途": "野地泥土 FloorDirtTex", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"},
     {"文件": "floor_paved.png", "用途": "石板桥面 BRIDGE_SLAB_TEX", "生成": "gen_pave.py", "可再生成": true, "世代": "AI 石板(AI 世代,与程序化墙不统一)"},
     {"文件": "floor_paved_glow.png", "用途": "石板桥面发光 BRIDGE_SLAB_GLOW", "生成": "gen_pave.py", "可再生成": true, "世代": "AI 世代"},
-    {"文件": "floor_territory.png", "用途": "领地地板 FloorTerritoryTex", "生成": "gen_textures.py", "可再生成": true, "世代": "当前世代(2026-12-29)"},
-    {"文件": "floor_territory_glow.png", "用途": "领地发光 emission", "生成": "gen_textures.py", "可再生成": true, "世代": "当前世代(2026-12-29)"},
+    {"文件": "floor_territory.png", "用途": "领地地板 FloorTerritoryTex", "生成": "gen_territory_comfyui.py", "可再生成": true, "世代": "AI 石头砖+中央红宝石(SD1.5,2026-12-29)"},
+    {"文件": "floor_territory_glow.png", "用途": "领地发光 emission", "生成": "gen_territory_comfyui.py", "可再生成": true, "世代": "复用 gen_textures 宝石发光区"},
     {"文件": "floor_wood.png", "用途": "木地板(备用)", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"}
   ]
 }

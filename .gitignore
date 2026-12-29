@@ -28,3 +28,16 @@ deep-lord/src/scripts/_tmp_diag_box_uv.gd.uid
 deep-lord/tests/_diag_floor_uv.gd
 deep-lord/tests/_diag_floor_uv.gd.uid
 deep-lord/tmp/
+
+# 第7课临时诊断探针/日志（正式验收见 _lesson7_check,不入库）
+deep-lord/tests/_diag_tex_probe.gd
+deep-lord/tests/_diag_tex_probe.gd.uid
+deep-lord/tests/_diag_tex_probe.out.log
+deep-lord/tests/_diag_wall_state.gd
+deep-lord/tests/_diag_wall_state.gd.uid
+deep-lord/tests/_diag_wall_state.out.log
+deep-lord/tests/_lesson7_out.log
+deep-lord/tests/_import_out.log
+deep-lord/tests/_reg__*.log
+deep-lord/tests/_reg_*.log
+deep-lord/tests/*.out.log

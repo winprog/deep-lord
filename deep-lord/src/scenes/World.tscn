@@ -5,6 +5,7 @@
 [ext_resource type="Script" path="res://src/scripts/Dungeon.gd" id="3_dungeon"]
 [ext_resource type="Script" path="res://src/scripts/ToolPanel.gd" id="4_toolpanel"]
 [ext_resource type="Script" path="res://src/scripts/MinimapCamera.gd" id="5_minimapcam"]
+[ext_resource type="Script" path="res://src/scripts/MinimapPanel.gd" id="6_minimappanel"]
 
 [sub_resource type="Environment" id="Environment_arena"]
 background_mode = 1
@@ -57,6 +58,7 @@ offset_bottom = -8.0
 grow_horizontal = 0
 grow_vertical = 0
 stretch = true
+script = ExtResource("6_minimappanel")
 
 [node name="MinimapViewport" type="SubViewport" parent="MinimapLayer/MinimapContainer"]
 size = Vector2i(256, 256)

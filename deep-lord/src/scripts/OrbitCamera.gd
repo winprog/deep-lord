@@ -52,10 +52,20 @@ func _process(delta: float) -> void:
 		move -= forward
 	if move != Vector3.ZERO:
 		orbit_center += move.normalized() * pan_speed * delta
-		## 平移界的上锁:终点 clamp 在平移方块的每条边,地图滚不出主窗口
-		orbit_center.x = clampf(orbit_center.x, -PAN_LIMIT, PAN_LIMIT)
-		orbit_center.z = clampf(orbit_center.z, -PAN_LIMIT, PAN_LIMIT)
+		_clamp_center()
 		_update_orbit()
+
+## 平移界的上锁(唯一副本):终点 clamp 在平移方块的每条边,地图滚不出主窗口。
+## 边缘滚动与点击跳转共用这一把锁——任何改写 orbit_center 的入口都要从这里过
+func _clamp_center() -> void:
+	orbit_center.x = clampf(orbit_center.x, -PAN_LIMIT, PAN_LIMIT)
+	orbit_center.z = clampf(orbit_center.z, -PAN_LIMIT, PAN_LIMIT)
+
+## 段③第三段后半:点小地图跳转 = 命令落点统一在这里。拔钉换位 → 上同一把平移锁 → 相机自动跟位
+func jump_to(world_pos: Vector3) -> void:
+	orbit_center = world_pos
+	_clamp_center()
+	_update_orbit()
 
 func _unhandled_input(event: InputEvent) -> void:
 	var right_down := event is InputEventMouseMotion and bool(event.button_mask & MOUSE_BUTTON_MASK_RIGHT)
