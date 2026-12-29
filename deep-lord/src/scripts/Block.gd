@@ -12,14 +12,16 @@ extends Node3D
 
 const DIRT_TEX := preload("res://src/assets/textures/wall_dirt.png")
 const BRICK_TEX := preload("res://src/assets/textures/wall_brick.png")
+const BRICK_TORCH_TEX := preload("res://src/assets/textures/wall_brick_torch.png")
 const TERRITORY_TEX := preload("res://src/assets/textures/floor_territory.png")
 const BLOCK_SHADER := preload("res://src/shaders/block.gdshader")
 
-## 火把:暖橙光 + 木杆 + 发光火苗。全部用内置几何与 StandardMaterial3D
-## 自带 albedo/emission 属性,不写自定义 shader,也不与任何墙面共面。
+## 火把:画在砖墙立面贴图里(火焰在墙面 2/3 高度处),
+## 只挂一个 OmniLight 从火焰中心向外照,零 3D 实体、零新增几何。
 const TORCH_COLOR := Color(1.0, 0.62, 0.32)
 const TORCH_ENERGY := 1.5
 const TORCH_RANGE := 4.5
+const TORCH_LIGHT_Y := 0.16   # 贴图火焰中心在墙面上的高度(墙顶 y=0.475,2/3 处 ≈ 0.16)
 
 var _body_mat: ShaderMaterial
 var _top_mat: ShaderMaterial
@@ -66,7 +68,10 @@ func set_wall_mode(wall: bool, torch: bool) -> void:
 	if _body_mat == null:
 		return  # _ready 尚未跑(少见),交给下次调用
 	if wall:
-		_body_mat.set_shader_parameter("albedo_tex", BRICK_TEX)
+		if torch:
+			_body_mat.set_shader_parameter("albedo_tex", BRICK_TORCH_TEX)
+		else:
+			_body_mat.set_shader_parameter("albedo_tex", BRICK_TEX)
 		_top_mat.set_shader_parameter("albedo_tex", TERRITORY_TEX)
 	else:
 		_body_mat.set_shader_parameter("albedo_tex", DIRT_TEX)
@@ -77,45 +82,18 @@ func set_wall_mode(wall: bool, torch: bool) -> void:
 		_kill_torch()
 
 
-## 在墙头支起一组火把:暖橙 OmniLight + 木杆 + 发光火苗。
-## 这是挂在新节点组上的独立几何,与砖墙面不在同一平面,无 z-fighting。
+## 壁挂火把:砖墙立面贴图已自带火焰图案(见 wall_brick_torch.png),
+## 这里只挂一个 OmniLight 从火焰中心向外照。零 3D 实体、零共面。
 func _ensure_torch() -> void:
 	if _torch_root != null:
 		return
 	_torch_root = Node3D.new()
-	# 暖橙点光,照亮领地一侧
 	var light := OmniLight3D.new()
 	light.light_color = TORCH_COLOR
 	light.light_energy = TORCH_ENERGY
 	light.omni_range = TORCH_RANGE
-	light.position = Vector3(0, 1.05, 0)
+	light.position = Vector3(0, TORCH_LIGHT_Y, 0)
 	_torch_root.add_child(light)
-	# 木杆:从墙头顶起的细圆柱
-	var stem := MeshInstance3D.new()
-	stem.mesh = CylinderMesh.new()
-	var cyl: CylinderMesh = stem.mesh
-	cyl.top_radius = 0.02
-	cyl.bottom_radius = 0.04
-	cyl.height = 0.5
-	var wood := StandardMaterial3D.new()
-	wood.albedo_color = Color(0.36, 0.24, 0.15)
-	stem.material_override = wood
-	stem.position = Vector3(0, 0.95, 0)
-	_torch_root.add_child(stem)
-	# 火苗:自发光暖橙小球(StandardMaterial3D 内置 emission)
-	var flame := MeshInstance3D.new()
-	flame.mesh = SphereMesh.new()
-	var sph: SphereMesh = flame.mesh
-	sph.radius = 0.1
-	sph.height = 0.18
-	var fire := StandardMaterial3D.new()
-	fire.albedo_color = TORCH_COLOR
-	fire.emission_enabled = true
-	fire.emission = TORCH_COLOR
-	fire.emission_energy_multiplier = 1.8
-	flame.material_override = fire
-	flame.position = Vector3(0, 1.28, 0)
-	_torch_root.add_child(flame)
 	add_child(_torch_root)
 
 
