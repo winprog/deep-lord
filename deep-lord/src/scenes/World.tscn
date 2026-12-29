@@ -4,6 +4,7 @@
 [ext_resource type="Script" path="res://src/scripts/World.gd" id="2_world"]
 [ext_resource type="Script" path="res://src/scripts/Dungeon.gd" id="3_dungeon"]
 [ext_resource type="Script" path="res://src/scripts/ToolPanel.gd" id="4_toolpanel"]
+[ext_resource type="Script" path="res://src/scripts/MinimapCamera.gd" id="5_minimapcam"]
 
 [sub_resource type="Environment" id="Environment_arena"]
 background_mode = 1
@@ -40,3 +41,29 @@ script = ExtResource("3_dungeon")
 
 [node name="ToolPanel" type="CanvasLayer" parent="."]
 script = ExtResource("4_toolpanel")
+
+[node name="MinimapLayer" type="CanvasLayer" parent="."]
+
+[node name="MinimapContainer" type="SubViewportContainer" parent="MinimapLayer"]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -264.0
+offset_top = -264.0
+offset_right = -8.0
+offset_bottom = -8.0
+grow_horizontal = 0
+grow_vertical = 0
+stretch = true
+
+[node name="MinimapViewport" type="SubViewport" parent="MinimapLayer/MinimapContainer"]
+size = Vector2i(256, 256)
+render_target_update_mode = 4
+
+[node name="MinimapCamera" type="Camera3D" parent="MinimapLayer/MinimapContainer/MinimapViewport"]
+current = true
+projection = 1
+size = 22.0
+script = ExtResource("5_minimapcam")

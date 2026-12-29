@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# pre-commit 钩子:课程落档事件强制检查(2026-12-29 立)
+#
+# 背景:分析只留在对话缓存 = 会遗失(教训见 AGENTS.md「记录机制纪律」)。
+# 本钩子在每次 git commit 事件上机器强制:改代码必须带课程档,除非逃生门显式跳过。
+#
+# 检查规则:
+#   - 若本次提交含 deep-lord/ 代码改动(*.gd / *.tscn / *.godot / tests 目录)
+#     → 必须同时含 courses/*.md 更新,否则提交失败
+#   - 逃生门(显式声明,不推荐常规使用):
+#       SKIP_LIVE_CHECK=1 git commit ...
+#       或 git commit --no-verify
+set -u
+
+if [ "${SKIP_LIVE_CHECK:-0}" = "1" ]; then
+    exit 0
+fi
+
+code_changed="$(git diff --cached --name-only | grep -E '^deep-lord/.*\.(gd|tscn|godot)$' || true)"
+doc_changed="$(git diff --cached --name-only | grep -E '^courses/.*\.md$' || true)"
+
+if [ -n "$code_changed" ] && [ -z "$doc_changed" ]; then
+    echo "[pre-commit] 落档检查未通过:本次提交含 deep-lord/ 代码改动,但 courses/ 分堂档未一并提交。"
+    echo "[pre-commit] 规则:课中分析必须先落档再提交(见 teaching-conduct「课中活档」),代码与档同进退。"
+    echo "[pre-commit] 处置:git add courses/NNN-*.md 补上活档;或确认纯代码无新分析后重试。"
+    echo "[pre-commit] 逃生门(不推荐):SKIP_LIVE_CHECK=1 git commit 或 --no-verify。"
+    exit 1
+fi
+
+echo "[pre-commit] 课程落档检查通过"
+exit 0
