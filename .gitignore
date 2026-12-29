@@ -5,3 +5,26 @@
 .DS_Store
 Thumbs.db
 *.tmp
+
+# 第6课临时截图/预览产物（不入库）
+_game_floor.png
+_game_floor_marked.png
+_game_shot.png
+_game_top.png
+_gemmap.png
+_preview_game.html
+_preview_地砖.html
+_proj.txt
+地砖预览_一格一块板.png
+
+# 第6课临时诊断探针（正式验收见 deep-lord/tests/_diag_pave|_diag_balance|_diag_floor_scene|_diag_plane_uv,不入库）
+deep-lord/_shot.gd
+deep-lord/_shot.gd.uid
+deep-lord/_top_shot.gd
+deep-lord/_top_shot.gd.uid
+deep-lord/_top_shot.tscn
+deep-lord/src/scripts/_tmp_diag_box_uv.gd
+deep-lord/src/scripts/_tmp_diag_box_uv.gd.uid
+deep-lord/tests/_diag_floor_uv.gd
+deep-lord/tests/_diag_floor_uv.gd.uid
+deep-lord/tmp/
