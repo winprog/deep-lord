@@ -1,0 +1,21 @@
+{
+  "说明": "DeepLord 纹理资产台账:每张图必须有户口,登记生成方式/能否再生/用途。未登记图不得进游戏。",
+  "生成器": {
+    "gen_textures.py": "程序化生成(砖墙/领地/火把系列),可无头重跑: python3 tools/gen_textures.py",
+    "gen_pave.py": "AI 生成(石板桥面,ComfyUI),依赖外部服务",
+    "手工": "无脚本资源,不可再生,修改会丢失"
+  },
+  "墙体": [
+    {"文件": "wall_brick.png", "用途": "砖墙,临朝土块离地立面", "生成": "gen_textures.py", "可再生成": true, "世代": "老红粘土砖 12 层(2026-12-29)"},
+    {"文件": "wall_brick_torch.png", "用途": "挂火把砖墙,BRICK_TORCH_TEX", "生成": "gen_textures.py", "可再生成": true, "世代": "同 wall_brick + 四立面画火把(2026-12-29)"},
+    {"文件": "wall_dirt.png", "用途": "土墙 DIRT_TEX", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"}
+  ],
+  "地板": [
+    {"文件": "floor_dirt.png", "用途": "野地泥土 FloorDirtTex", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"},
+    {"文件": "floor_paved.png", "用途": "石板桥面 BRIDGE_SLAB_TEX", "生成": "gen_pave.py", "可再生成": true, "世代": "AI 石板(AI 世代,与程序化墙不统一)"},
+    {"文件": "floor_paved_glow.png", "用途": "石板桥面发光 BRIDGE_SLAB_GLOW", "生成": "gen_pave.py", "可再生成": true, "世代": "AI 世代"},
+    {"文件": "floor_territory.png", "用途": "领地地板 FloorTerritoryTex", "生成": "gen_textures.py", "可再生成": true, "世代": "当前世代(2026-12-29)"},
+    {"文件": "floor_territory_glow.png", "用途": "领地发光 emission", "生成": "gen_textures.py", "可再生成": true, "世代": "当前世代(2026-12-29)"},
+    {"文件": "floor_wood.png", "用途": "木地板(备用)", "生成": "手工", "可再生成": false, "世代": "旧世代,待统一"}
+  ]
+}
