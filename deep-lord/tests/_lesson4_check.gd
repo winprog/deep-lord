@@ -157,7 +157,7 @@ func _run_stroke_regression() -> bool:
 
 ## 回归:右键按住拖动应旋转视角(DK2 手感:左键下单/划土,右键转视角)
 ## 模拟「右键按下不放 → 水平拖动 → 松手」,断言相机 yaw 发生变化。
-## 注意:第7课段①终审后 pitch 焊死为常量 PITCH=55(不再有 pitch 变量),
+## 注意:第7课段①终审后 pitch 焊死为常量 PITCH=45(不再有 pitch 变量),
 ##       这里只验 yaw——pitch 焊死是第7课验收(_lesson7_check P4)自己的职责,不重复验
 func _run_camera_regression() -> bool:
 	var world_node: Node3D = world

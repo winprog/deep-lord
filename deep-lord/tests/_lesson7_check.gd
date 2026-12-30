@@ -6,7 +6,7 @@ extends SceneTree
 ##       官方管线 vs 手写公式 相互对照,撞得上才算公式可信。
 ##   P2 jump_to 命令生效——orbit_center 被拔到目标世界位置。
 ##   P3 平移边界兜底——跳向地图外(±20)会被 PAN_LIMIT(±11.5) 夹回。
-##   P4 回归——PITCH 焊死 55、distance clamp [4,22]。
+##   P4 回归——PITCH 焊死 45、distance clamp [4,16]。
 ## 退出码:全绿 0;任一 FAIL 非 0。
 
 var world: Node3D
@@ -104,24 +104,36 @@ func _clamp_check() -> String:
 ## P4 回归:第7课约束常量未被打回原形
 func _regression_check() -> String:
 	var pitch: float = orbit_cam.get("PITCH")
-	if absf(pitch - 55.0) > 0.01:
-		print("P4 FAIL: PITCH=", pitch, " 期望焊死 55")
+	if absf(pitch - 45.0) > 0.01:
+		print("P4 FAIL: PITCH=", pitch, " 期望焊死 45")
 		quit(41)
 		return "done"
-	# distance clamp:直接滚越界再滚回来,应停在上限/回到界内
-	orbit_cam.distance = 100.0
+	# 正交投影:斜轴测(2.5D)的根基——无近大远小。透视=DK 味崩盘,必查
+	var proj: int = orbit_cam.projection
+	if proj != Camera3D.PROJECTION_ORTHOGONAL:
+		print("P4 FAIL: projection=", proj, " 期望 ORTHOGONAL")
+		quit(44)
+		return "done"
+	# ortho_size clamp:直接滚越界再滚回来,应停在上限/回到界内(正交下缩放旋钮是 size 不是 distance)
+	orbit_cam.ortho_size = 100.0
 	orbit_cam._unhandled_input(_wheel_down())
-	if absf(orbit_cam.distance - 22.0) > 0.01:
-		print("P4 FAIL: distance 上限未锁 22,=", orbit_cam.distance)
+	if absf(orbit_cam.ortho_size - 16.0) > 0.01:
+		print("P4 FAIL: size 上限未锁 16,=", orbit_cam.ortho_size)
 		quit(42)
 		return "done"
-	orbit_cam.distance = 0.1
+	orbit_cam.ortho_size = 0.1
 	orbit_cam._unhandled_input(_wheel_up())
-	if absf(orbit_cam.distance - 4.0) > 0.01:
-		print("P4 FAIL: distance 下限未锁 4,=", orbit_cam.distance)
+	if absf(orbit_cam.ortho_size - 4.0) > 0.01:
+		print("P4 FAIL: size 下限未锁 4,=", orbit_cam.ortho_size)
 		quit(43)
 		return "done"
-	print("P4通过: PITCH=55 焊死, distance clamp [4,22] 归位")
+	# 写回相机体:改 ortho_size 后 _update_orbit 必须同步 size,否则滚轮改了没画面
+	orbit_cam._update_orbit()
+	if absf(orbit_cam.size - orbit_cam.ortho_size) > 0.01:
+		print("P4 FAIL: size 未同步 ortho_size=", orbit_cam.ortho_size, " size=", orbit_cam.size)
+		quit(45)
+		return "done"
+	print("P4通过: PITCH=45 焊死, 正交投影, ortho_size clamp [4,16] 归位+同步")
 	return "done"
 
 
