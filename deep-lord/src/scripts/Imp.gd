@@ -29,6 +29,9 @@ var _dig_total_work := 1.0             # 【数据私有】开工时这块土的
 var _paving := false                   # 【数据私有】我正在铺这一格领地吗
 var _pave_work := 0.0                  # 【数据私有】这格还剩多少铺地工作量
 var _pave_total_work := 1.0            # 【数据私有】开工时这格的总工作量,用来算渐变色进度
+var _carrying: Node3D                  # 【数据私有】我背上的宝(null=空手)。背着它就不接新单、只回巢
+var _pickup_cell := Vector2i(-1, -1)   # 【数据私有】我领的"拾取单"目标格(宝在哪格)
+var _pickup_target: Node3D             # 【数据私有】我要捡起的那件宝(懒查询:走到了才验还在不在)
 
 
 func _ready() -> void:
@@ -59,9 +62,23 @@ func _process(delta: float) -> void:
 
 func _try_take_job() -> void:
 	# 【站位同步】先用手脚实测:我 3D 身体现在究竟占着哪一格,再拿它去领单。
-	# 绝不拿旧账(出生格/上一单格)充数——撕单或收工后,身体所在格和账本可能已脱钩,
-	# 若用旧账去寻路,新路起点是天各一方的老家,走起来就是斜线切墙(穿墙)。
+	# 绝不拿旧账充数——撕单或收工后,身体所在格和账本可能已脱钩。
 	_current_cell = dungeon.world_to_cell(position)
+	# 【宝优先】空手时先问世界"离我最近的可捡宝在哪"。有 → 改领"拾取单"。
+	# 这是学生拍板的优先级:有宝就近优先跑腿;宝不在公告板(世界财产天然唯一),
+	# 竞态靠第4课撕单机制兜底,不新建认领闸。没宝才去领挖/铺单。
+	var nearby: Dictionary = dungeon.find_nearby_pickup(_current_cell)
+	if not nearby.is_empty():
+		_order_cell = nearby["cell"]
+		_pickup_cell = nearby["cell"]
+		_pickup_target = nearby["pickup"]
+		var path: Array[Vector2i] = dungeon.find_path(_current_cell, _pickup_cell)
+		if not path.is_empty():
+			_job_kind = "pick"
+			_path = path
+			_step = 0
+			_busy = true
+			return
 	# 向地牢领一张单。地牢返回 {order: 目标格, path: 去那的路, kind: "dig"/"pave"}。
 	# 领单时会把自己登记进公告板的认领名单(第二参数 self)。
 	# 领不到就返回空字典 {}，原地继续等着,下帧再来问。
@@ -77,11 +94,16 @@ func _try_take_job() -> void:
 
 func _move_along_path(delta: float) -> void:
 	if _step >= _path.size():
-		# 路线全走完 → 到目标格跟前了。按工种分叉:挖土开工 / 铺地开工。
-		if _job_kind == "pave":
-			_start_pave()
-		else:
-			_start_dig()
+		# 路线全走完 → 到目标跟前了。按工种分叉:捡宝 / 送达 / 挖土 / 铺地。
+		match _job_kind:
+			"pick":
+				_start_pick()
+			"deliver":
+				_start_deliver()
+			"pave":
+				_start_pave()
+			_:
+				_start_dig()
 		return
 	var target: Vector3 = dungeon.cell_to_local(_path[_step])  # 本步目标的世界坐标
 	# 铺了地板的地方小鬼走得更快:本步目标格已是领主石板 → 用加速档。
@@ -125,10 +147,12 @@ func _tick_dig(delta: float) -> void:
 func _finish_job() -> void:
 	# 收工:松开土块引用,并请地牢执行"挖空"这一步权威动作。
 	# dig_at 幂等:格子若不是"待挖"态,调用它也不会出事。
+	# DK 式:挖空那刻地牢自己把藏宝翻出来、落在地上(世界财产),我不接手、不背上——
+	# 我只管"挖完了松手",宝的去向由世界与拾取阶段(DK 式段②)管,与我无关。
 	if _dig_block:
 		_dig_block.scale = Vector3.ONE
 		_dig_block = null
-	dungeon.dig_at(_order_cell)   # 地牢删方块、藏黄罩、格子变 EMPTY
+	dungeon.dig_at(_order_cell)   # 地牢删方块、格子变 EMPTY、概率生宝落地
 	_current_cell = dungeon.world_to_cell(position)  # 账本跟着脚走:记真实站位,不自欺
 	_busy = false                 # 我不忙了 → 下帧回到待命,继续领单
 
@@ -163,4 +187,48 @@ func _finish_pave() -> void:
 	_paving = false
 	_job_kind = ""
 	_current_cell = dungeon.world_to_cell(position)  # 账本跟着脚走,同挖土一个道理
+	_busy = false                 # 我不忙了 → 下帧回到待命,继续领单
+
+
+func _start_pick() -> void:
+	# 走到宝跟前了。懒查询(第4课撕单机制第三处用武之地):两鬼同时冲向一件宝时,
+	# 先到者已把它收走,我这边的 _pickup_target 就变成"已释放引用"。
+	# is_instance_valid()=false → 宝没了,这单作废,回待命领下一单。
+	if not is_instance_valid(_pickup_target):
+		_busy = false
+		_pickup_target = null
+		return
+	# 宝还在:从我背上…不,从手上把它收到我身上(我目前没背货,站到宝格上)。
+	# add_child 到自己节点下 → 宝跟着我的身体免费移动,不写一行跟随代码。
+	_pickup_target.reparent(self)
+	_pickup_target.position = Vector3(0, 0.9, 0)   # 扛到肩上:一眼看出"正背着宝"
+	dungeon.take_pickup(_pickup_cell)              # 世界出账:宝不再停在地上等人捡
+	_carrying = _pickup_target
+	_pickup_target = null
+	# 使命切换:从"去捡"切到"背回"——问世界要一条回巢的新路。
+	# 保持 _busy=true → _process 里永远走 _move_along_path,不会再进 _try_take_job,
+	# 背上不接新单的闸用状态钉死,不是一层 if 的事。
+	_job_kind = "deliver"
+	_order_cell = dungeon.NEST_CENTER
+	var home: Array[Vector2i] = dungeon.find_path(_current_cell, _order_cell)
+	if home.is_empty():
+		# 理论上不会发生(巢穴四周必有空地),防一手:宝还在我背上但没路了,
+		# 请世界把它放回脚下、重进待捡账等别人再捡——世界账只由世界写。
+		dungeon.drop_pickup(_carrying, _current_cell)
+		_carrying = null
+		_busy = false
+		_job_kind = ""
+		return
+	_path = home
+	_step = 0
+
+
+func _start_deliver() -> void:
+	# 走回巢穴了:请地牢执行"送达"权威动作——宝钉回巢穴中央、从背上脱下。
+	# deliver_at 幂等;送达不写计数账(段③才累计),本段只做"归位"。
+	if _carrying != null:
+		dungeon.deliver_at(_carrying)
+		_carrying = null
+	_job_kind = ""
+	_current_cell = dungeon.world_to_cell(position)  # 账本跟着脚走,同其他工种一个道理
 	_busy = false                 # 我不忙了 → 下帧回到待命,继续领单

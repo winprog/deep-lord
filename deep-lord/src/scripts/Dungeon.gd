@@ -48,6 +48,14 @@ const BlockScene := preload("res://src/scenes/Block.tscn")
 const FloorScene := preload("res://src/scenes/Floor.tscn")
 const ImpScene := preload("res://src/scenes/Imp.tscn")
 
+## 掉落物(挖空的产出):土块里随机藏着的宝物,挖空那刻翻出来。
+## DK 式定案:宝不是"交给挖者",而是落在地上成为世界财产——谁都能看见、不阻碍任何单,
+## 等空闲小鬼捡起送回(段②)。它"劳动的结果"也不是"一件活",天然唯一、无需认领闸。
+const PICKUP_SIZE := 0.4           # 相比土块 1.0 缩小,一眼认出是"翻出来的一口宝"
+const PICKUP_TINT := Color(0.9, 0.72, 0.3)   # DK 金色:宝就该亮眼,和土色分开
+const PICKUP_CHANCE := 0.25        # 普通土挖空时翻出宝的概率(宝随机藏在土块中)
+const NEST_CENTER := Vector2i(6, 6)  # 巢穴送达点:出生房(4..7)中央格,宝送抵此格即入巢
+
 var _grid := PackedInt32Array()
 var _blocks := {}
 var _floors := {}
@@ -60,6 +68,10 @@ var _territory_light: OmniLight3D        # 领地氛围灯,位置/范围在 _pro
 ## 领主地板标记层:cell → true。与 _grid 正交——是否可通行看 _grid(EMPTY 即可走),
 ## 是否归领主所有看 _paved。把两种事实塞进一个枚举会互相污染,分两层各管一事。
 var _paved := {}
+
+## 地上的宝:cell → Node3D。宝是"挖空落地"的世界财产,有且只有登录在这本账上,
+## 小鬼才知道哪里躺着宝、才能去捡。一粒格至多躺一件(宝在挖空那刻落地),格子天生唯一。
+var _pickups := {}
 
 
 func _ready() -> void:
@@ -490,6 +502,77 @@ func dig_at(cell: Vector2i) -> void:
 		block.queue_free()
 	_place_floor(cell)   # 挖空的土块回归野地色:留一层地皮,不再一眼看到虚空
 	_clear_claims(cell)
+	# 挖空那刻掷骰:宝随机藏在土块中,翻中了就把宝落在这格地上。落在地是 DK 式,
+	# 世界财产谁都能看见、不阻碍任何单;不是交给挖者(段②才谈谁捡)。
+	if randf() < PICKUP_CHANCE:
+		_spawn_pickup(cell)
+
+
+## 宝物生产+落地(DK 式):当场 new 一个 0.4 金块,add_child 到世界、
+## 躺在刚挖空的那格地上。宝是"蹲在空地上等手捡"的世界财产,无人携带、
+## 不影响 BFS/订单/铺地——谁也看不见它的存在,它也不阻碍任何单。
+func _spawn_pickup(cell: Vector2i) -> void:
+	var pickup := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3.ONE * PICKUP_SIZE
+	pickup.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = PICKUP_TINT
+	pickup.material_override = mat
+	add_child(pickup)
+	pickup.position = _cell_to_local(cell) + Vector3(0, 0.45, 0)  # 地面略高,躺在土皮之上不穿模
+	_pickups[cell] = pickup   # 上账:宝登录世界账本,小鬼才查得到、才捡得走
+
+
+## 懒查询(世界回答"离我最近的可捡宝在哪"):扫 _pickups 账本,
+## 回最近的 cell+引用;一件都没有(或只剩出生房里的段③仓货)回空字典。
+## 出生房(4..7)内的宝不是"活本"——那是已送达、待段③计数的仓货,不再派捡单。
+func find_nearby_pickup(from_cell: Vector2i) -> Dictionary:
+	var best_cell: Vector2i = Vector2i(-1, -1)
+	var best_dist := 0x7fffffff
+	for cell in _pickups:
+		if cell.x >= 4 and cell.x <= 7 and cell.y >= 4 and cell.y <= 7:
+			continue
+		var dist := absi(cell.x - from_cell.x) + absi(cell.y - from_cell.y)
+		if dist < best_dist:
+			best_dist = dist
+			best_cell = cell
+	if best_cell == Vector2i(-1, -1):
+		return {}
+	return {"cell": best_cell, "pickup": _pickups[best_cell]}
+
+
+## 捡走:宝从世界账本出账(已被小鬼背上,不再停在地上等人捡)。
+## 幂等:字典删不存在的键不会出事;由小鬼在真正背上那一刻调用。
+func take_pickup(cell: Vector2i) -> void:
+	_pickups.erase(cell)
+
+
+## 送达(权威动作,与 dig_at/pave_at 同族):宝入巢——钉回巢穴中央地上,
+## 不住 _pickups 账(已送达=不再是"待捡活"),位置由世界写死,幂等。
+## 段③在此时才计数+堆叠;本段只做"归位",不记账累计。由小鬼走到巢穴格调用。
+## 注意:宝此刻的爹不一定是 Dungeon(小鬼背着时已被 reparent 到小鬼身上),
+## 所以先无脑解绑再挂回世界树——不假设爹是谁,摘下来按回去,爹错了就换对的。
+func deliver_at(pickup: Node3D) -> void:
+	if not is_instance_valid(pickup):
+		return
+	if pickup.get_parent() != null:
+		pickup.get_parent().remove_child(pickup)
+	add_child(pickup)
+	pickup.position = _cell_to_local(NEST_CENTER) + Vector3(0, 0.45, 0)  # 卧在巢穴中央地面上
+
+
+## 掉落(权威动作,与 deliver_at 同族):宝从背上放回世界地上。兜底用——理论上
+## 只有"捡起后发现回巢无路"才会走这里:宝滚回原样,重进 _pickups 待捡账等别人。
+## 世界账只由世界写,小鬼调用它,绝不伸手进 _pickups 内部。
+func drop_pickup(pickup: Node3D, cell: Vector2i) -> void:
+	if not is_instance_valid(pickup):
+		return
+	if pickup.get_parent() != null:
+		pickup.get_parent().remove_child(pickup)
+	add_child(pickup)
+	pickup.position = _cell_to_local(cell) + Vector3(0, 0.45, 0)
+	_pickups[cell] = pickup      # 重新上帐:它又是一件待捡的世界财产
 
 
 # 订单真正干完(土挖空)那一刻,才把这张卡从公告板撤下,认领名单作废
