@@ -42,6 +42,7 @@ const TORCH_HASH_A := 31
 const TORCH_HASH_B := 57
 const TORCH_INTERVAL := 4   # 砖墙哈希对 4 取模 == 0 → 这堵墙挂火把(约每 4 块一火)
 
+const Trace := preload("res://src/scripts/Trace.gd")
 const FloorDirtTex := preload("res://src/assets/textures/floor_dirt.png")
 const FloorTerritoryTex := preload("res://src/assets/textures/floor_territory.png")
 const BlockScene := preload("res://src/scenes/Block.tscn")
@@ -72,6 +73,13 @@ var _paved := {}
 ## 地上的宝:cell → Node3D。宝是"挖空落地"的世界财产,有且只有登录在这本账上,
 ## 小鬼才知道哪里躺着宝、才能去捡。一粒格至多躺一件(宝在挖空那刻落地),格子天生唯一。
 var _pickups := {}
+
+## 宝的认领表:cell → 认领的小鬼。「一件宝一个小鬼」的铁律靠它落地——
+## 与挖/铺公告板的 claimed_by 同一思想,只是宝天生唯一,认领上限恒为 1。
+var _pickup_claims := {}
+
+## 日志去重:领单配额状态只有变了才打(否则每帧每只空闲鬼各刷一行,淹掉有用信息)
+var _last_fetch_sig := ""
 
 
 func _ready() -> void:
@@ -181,8 +189,10 @@ func spawn_imp(cell: Vector2i) -> bool:
 	add_child(imp)
 	imp.position = _cell_to_local(cell)
 	imp.dungeon = self
+	imp.imp_id = _imps.size()   # 日志用编号:0、1、2…谁干的活一眼认人
 	imp.set_cell(cell)
 	_imps.append(imp)
+	Trace.event("IMP", "召唤 小鬼#%d @ %s" % [imp.imp_id, cell])
 	return true
 
 
@@ -240,6 +250,7 @@ func mark_dig(cell: Vector2i) -> bool:
 		"claimed_by": [],      # 认领名单:谁来干这单,把谁登记进来
 	})
 	_set_dig_selected(cell, true)
+	Trace.event("DIG", "下单 %s (挖土公告板 %d 张)" % [cell, _dig_orders.size()])
 	return true
 
 
@@ -283,6 +294,7 @@ func pave(cell: Vector2i) -> bool:
 		"claimed_by": [],      # 认领名单:一格一鬼,名单防呆
 	})
 	_place_floor(cell)         # 下单即亮提示色:这格在排队等铺,还不是领地
+	Trace.event("PAVE", "下单 %s (铺地公告板 %d 张)" % [cell, _pave_orders.size()])
 	return true
 
 
@@ -359,6 +371,7 @@ func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 	var pave_candidates := _collect_pave_candidates()
 	var digging := _claimed_total(_dig_orders)
 	var paving := _claimed_total(_pave_orders)
+	_log_quota(digging, paving, dig_candidates.size(), pave_candidates.size())
 	var digging_busy := digging > 0 or not dig_candidates.is_empty()
 	if digging_busy:
 		var pave_quota := int(digging / float(PAVE_DIG_RATIO))
@@ -370,6 +383,20 @@ func fetch_job(from_cell: Vector2i, imp: Node3D) -> Dictionary:
 	if not pave_candidates.is_empty():
 		return _claim_from_candidates(from_cell, imp, pave_candidates)
 	return {}
+
+
+## 配额状态日志:挖/铺认领数、当前铺地配额、两类可领候选数——"为什么没人铺"
+## 这道题的三个数都在这一行里(配额=0?没铺单?没挖单?)。状态不变不重复打。
+func _log_quota(digging: int, paving: int, dig_cand: int, pave_cand: int) -> void:
+	if not Trace.enabled:
+		return
+	var sig := "dig=%d pave=%d quota=%d digCand=%d paveCand=%d" % [
+		digging, paving, int(digging / float(PAVE_DIG_RATIO)), dig_cand, pave_cand
+	]
+	if sig == _last_fetch_sig:
+		return
+	_last_fetch_sig = sig
+	Trace.event("QUOTA", sig)
 
 
 ## 统计某类订单一共有多少只小鬼认领了(认领即"在册开工")
@@ -446,6 +473,9 @@ func _claim_from_candidates(from_cell: Vector2i, imp: Node3D, candidates: Array[
 		return {}
 	var chosen_claimed: Array = chosen["claimed"]
 	chosen_claimed.append(imp)   # 登记认领:小鬼实例本身进名单,无需额外ID
+	Trace.event("CLAIM", "%s %s ← 小鬼#%s (该单认领 %d 只)" % [
+		chosen["kind"], chosen_cell, imp.get("imp_id"), chosen_claimed.size()
+	])
 	return {"order": chosen_cell, "path": path, "kind": chosen["kind"]}
 
 
@@ -502,6 +532,7 @@ func dig_at(cell: Vector2i) -> void:
 		block.queue_free()
 	_place_floor(cell)   # 挖空的土块回归野地色:留一层地皮,不再一眼看到虚空
 	_clear_claims(cell)
+	Trace.event("DIG", "完成 %s (挖土公告板剩 %d 张)" % [cell, _dig_orders.size()])
 	# 挖空那刻掷骰:宝随机藏在土块中,翻中了就把宝落在这格地上。落在地是 DK 式,
 	# 世界财产谁都能看见、不阻碍任何单;不是交给挖者(段②才谈谁捡)。
 	if randf() < PICKUP_CHANCE:
@@ -522,17 +553,22 @@ func _spawn_pickup(cell: Vector2i) -> void:
 	add_child(pickup)
 	pickup.position = _cell_to_local(cell) + Vector3(0, 0.45, 0)  # 地面略高,躺在土皮之上不穿模
 	_pickups[cell] = pickup   # 上账:宝登录世界账本,小鬼才查得到、才捡得走
+	Trace.event("PICK", "落地 %s (地上待捡 %d 件)" % [cell, _pickups.size()])
 
 
 ## 懒查询(世界回答"离我最近的可捡宝在哪"):扫 _pickups 账本,
 ## 回最近的 cell+引用;一件都没有(或只剩出生房里的段③仓货)回空字典。
 ## 出生房(4..7)内的宝不是"活本"——那是已送达、待段③计数的仓货,不再派捡单。
+## 【一件宝一个小鬼】已被别的小鬼认领的宝对后来者不可见:看不见就不会扑上去,
+## 自然回去领挖/铺单,不需要额外让路逻辑。
 func find_nearby_pickup(from_cell: Vector2i) -> Dictionary:
 	var best_cell: Vector2i = Vector2i(-1, -1)
 	var best_dist := 0x7fffffff
 	for cell in _pickups:
 		if cell.x >= 4 and cell.x <= 7 and cell.y >= 4 and cell.y <= 7:
 			continue
+		if _pickup_claims.has(cell):
+			continue   # 认领闸:已有小鬼在搬这件,别人不许再来
 		var dist := absi(cell.x - from_cell.x) + absi(cell.y - from_cell.y)
 		if dist < best_dist:
 			best_dist = dist
@@ -542,10 +578,34 @@ func find_nearby_pickup(from_cell: Vector2i) -> Dictionary:
 	return {"cell": best_cell, "pickup": _pickups[best_cell]}
 
 
-## 捡走:宝从世界账本出账(已被小鬼背上,不再停在地上等人捡)。
-## 幂等:字典删不存在的键不会出事;由小鬼在真正背上那一刻调用。
-func take_pickup(cell: Vector2i) -> void:
+## 认领一件宝(原子闸,与挖/铺的认领名单同一思想):登记成功才出发去搬。
+## 一件宝一个小鬼——已被别人认领就回 false,让这只鬼去领挖/铺单。
+func claim_pickup(cell: Vector2i, imp: Node3D) -> bool:
+	if not _pickups.has(cell) or _pickup_claims.has(cell):
+		return false
+	_pickup_claims[cell] = imp
+	Trace.event("PICK", "认领 %s ← 小鬼#%s" % [cell, imp.get("imp_id")])
+	return true
+
+
+## 释放认领:宝离开这件活(被捡起 / 送出 / 掉落)时必须调用,
+## 否则认领名额被永久占着,这件宝再也没人看得见。
+func release_pickup_claim(cell: Vector2i) -> void:
+	_pickup_claims.erase(cell)
+
+
+## 捡走 = 真实接单(原子动作):从世界账本上取走并交出那件宝。
+## 「发现宝」和「拿到宝」是两件事:多个鬼可以同时看见同一件宝、都朝它走,
+## 但只有从账本上取到的那一只才算接单成功——取不到(已被别人先取走)回 null,
+## 后到者拿 null 撕单。世界账本才是凭据,不是手里的节点引用(节点 reparent 后仍有效)。
+func take_pickup(cell: Vector2i) -> Node3D:
+	var pickup: Node3D = _pickups.get(cell)
+	if pickup == null:
+		return null
 	_pickups.erase(cell)
+	release_pickup_claim(cell)   # 已到手:认领闸交还,这件宝不再是"待捡活"
+	Trace.event("PICK", "出账 %s (地上待捡剩 %d 件)" % [cell, _pickups.size()])
+	return pickup
 
 
 ## 送达(权威动作,与 dig_at/pave_at 同族):宝入巢——钉回巢穴中央地上,
@@ -560,6 +620,7 @@ func deliver_at(pickup: Node3D) -> void:
 		pickup.get_parent().remove_child(pickup)
 	add_child(pickup)
 	pickup.position = _cell_to_local(NEST_CENTER) + Vector3(0, 0.45, 0)  # 卧在巢穴中央地面上
+	Trace.event("PICK", "送达巢穴 %s" % NEST_CENTER)
 
 
 ## 掉落(权威动作,与 deliver_at 同族):宝从背上放回世界地上。兜底用——理论上
@@ -573,6 +634,8 @@ func drop_pickup(pickup: Node3D, cell: Vector2i) -> void:
 	add_child(pickup)
 	pickup.position = _cell_to_local(cell) + Vector3(0, 0.45, 0)
 	_pickups[cell] = pickup      # 重新上帐:它又是一件待捡的世界财产
+	release_pickup_claim(cell)   # 掉落回世界地上的宝=无人认领,重新对所有人可见
+	Trace.event("PICK", "掉落回 %s" % cell)
 
 
 # 订单真正干完(土挖空)那一刻,才把这张卡从公告板撤下,认领名单作废
@@ -605,6 +668,7 @@ func pave_at(cell: Vector2i) -> void:
 	_place_floor(cell)             # 原地改色为石板,由 _floor_tint 推导
 	_refresh_wall_blocks()         # 领地扩张 → 邻接土块可能升级为临朝砖墙
 	_clear_pave_claims(cell)
+	Trace.event("PAVE", "完成 %s (已铺 %d 格)" % [cell, _paved.size()])
 
 
 # 铺地工作进度条:小鬼施工期间把提示色逐步推移向石板色,干完即定格。

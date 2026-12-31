@@ -3,7 +3,8 @@ extends SceneTree
 ## 断言链:
 ##   A 挖一粒土 → dig_at 后该格 EMPTY、可通行
 ##   B 挖 24 粒土 → 宝落地至少出现一次(概率 25%,24 次必中海森堡)
-##   C 每一件宝都是世界(Dungeon)的孩子、非任何小鬼的孩子(落地成物,无人携带)
+##   C 宝的每种形态都合法:停在地上 → 在世界账 _pickups 上且父节点是 Dungeon;
+##     挂在小鬼身上 → 必是该鬼的 _carrying(段②的运输态)。逐帧校验,不查"终局无宝挂鬼"。
 ##   D 宝落地不影响 BFS/订单:挖的格子都是空地,世界照常收单
 ## 零回归全家桶另跑;本脚本只证段①的正身。
 
@@ -12,7 +13,7 @@ var dungeon: Node
 var _frame := 0
 var _digged_cells: Array = []
 var _step := "dig_ring"
-var _pickup_seen := 0
+var _saw_pickup := false
 
 func _initialize() -> void:
 	var packed: PackedScene = load("res://src/scenes/World.tscn")
@@ -55,41 +56,59 @@ func _process(_delta: float) -> bool:
 			if remaining == 0:
 				_step = "verify"
 				return _process(_delta)
+			if _check_pickup_invariant():
+				return true
+			if not (dungeon.get("_pickups") as Dictionary).is_empty():
+				_saw_pickup = true
 			if _frame > 3000:
 				print("[A] 超时:环上仍有 %d 格未挖空" % remaining)
 				quit(22)
 				return true
 			return false
 		"verify":
-			# 宝 = Dungeon 里所有非 Block/Floor/Imp 的 MeshInstance3D 孩子
-			var child_count := 0
-			var pickup_parent_wrong := 0
-			for child in dungeon.get_children():
-				if child is MeshInstance3D and (child.name == "" or child.name.begins_with("@")):
-					child_count += 1
-			# 名字断言不了,改用显式:统计 Dungeon 直接孩子里颜色为金色的小块
-			for child in dungeon.get_children():
-				if child is MeshInstance3D:
-					var mat := (child as MeshInstance3D).material_override as StandardMaterial3D
-					if mat and mat.albedo_color == Color(0.9, 0.72, 0.3):
-						_pickup_seen += 1
-			print("[B] 挖空 24 格,宝落地出现 %d 件 (预期≥1)" % _pickup_seen)
-			if _pickup_seen < 1:
+			# B:宝是否落地过。挖的 24 格全程逐帧盯着世界账 _pickups(账非空即"地上躺过宝"),
+			# 比终局数颜色可靠——宝可能已被鬼捡走背上,终局地上未必还躺着。
+			if not _saw_pickup:
+				for child in dungeon.get_children():
+					if child is MeshInstance3D:
+						var mat := (child as MeshInstance3D).material_override as StandardMaterial3D
+						if mat and mat.albedo_color == Color(0.9, 0.72, 0.3):
+							_saw_pickup = true
+			print("[B] 挖空 24 格,宝落地出现过 = %s (预期 true)" % _saw_pickup)
+			if not _saw_pickup:
 				print("[B] 失败:整圈土里一件宝都没翻出来?概率机制没生效")
 				quit(31)
 				return true
-			# C:全宝的世界儿子身份(已在上面按 Dungeon 孩子统计;补:不是任何小鬼的孩子)
-			for imp in dungeon.get_children():
-				if imp is Node3D and "dungeon" in imp:
-					for sub in imp.get_children():
-						if sub is MeshInstance3D:
-							var mat := (sub as MeshInstance3D).material_override
-							if mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_color == Color(0.9, 0.72, 0.3):
-								print("[C] 失败:发现宝挂在小鬼身上,与「落地成物」定案冲突")
-								quit(32)
-								return true
-			print("[C] 全宝都是世界(Dungeon)孩子,无宝挂小鬼——落地成物成立")
-			print("[段①] 通过:挖空→概率生宝落地,世界财产、无人携带")
+			# C:逐帧不变量已在 dig 阶段全程校验过(见 _check_pickup_invariant)。
+			# 终局不再要求"无宝挂鬼"——小鬼背着宝是段②的合法运输态,不是违规。
+			print("[C] 全程宝的形态合法:地上宝都在世界账、挂鬼宝都属该鬼 _carrying")
+			print("[段①] 通过:挖空→概率生宝落地,世界财产、落地即成物")
 			quit(0)
 			return true
+	return false
+
+
+## C 的逐帧不变量:宝的每一种形态都必须"有据可查"。
+##   · 停在地上 → 必须在世界账 _pickups 上,且父节点是 Dungeon(落地即成物);
+##   · 挂在小鬼身上 → 必须正是该鬼的 _carrying(段②合法运输态)。
+## 不查"宝永远不挂鬼":段①只负责"落地那一刻它是世界的",背着走归段②。
+func _check_pickup_invariant() -> bool:
+	var ledger: Dictionary = dungeon.get("_pickups")
+	for cell in ledger:
+		var p: Node3D = ledger[cell]
+		if p.get_parent() != dungeon:
+			print("[C] 失败:地上宝 %s 父节点不是 Dungeon(落地成物被破坏)" % cell)
+			quit(32)
+			return true
+	for imp in dungeon.get_children():
+		if imp is Node3D and "dungeon" in imp:
+			var carrying: Node3D = imp.get("_carrying")
+			for sub in imp.get_children():
+				if sub is MeshInstance3D:
+					var mat := (sub as MeshInstance3D).material_override
+					if mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_color == Color(0.9, 0.72, 0.3):
+						if sub != carrying:
+							print("[C] 失败:小鬼身上挂着一件不属于 _carrying 的宝(宝凭空冒出来)")
+							quit(32)
+							return true
 	return false

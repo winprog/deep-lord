@@ -41,3 +41,4 @@ deep-lord/tests/_import_out.log
 deep-lord/tests/_reg__*.log
 deep-lord/tests/_reg_*.log
 deep-lord/tests/*.out.log
+deep-lord/tests/_tmp_*
