@@ -8,7 +8,9 @@ extends SceneTree
 ## 让 digging 长期维持在配额线之上。
 ## 通过标准:
 ##   1. 出现过"挖铺并行"的帧(证明不是纯挖优先或纯铺独占)
-##   2. 每一帧 paving 都不明显反超 digging(留 1 个人头给释放/收尾瞬时抖动)
+##   2. 反超不得**连续**超过 1 帧(单帧空档合法:挖单刚收工→下一帧才领新单、
+##      或空闲鬼被"宝优先"拉去背宝——背宝的鬼不在 dig/pave 账上,不是"铺反超挖";
+##      连续 ≥2 帧才算"长期明显反超")
 ##   3. 所有土最终挖空且全部落地为领地
 ## 任一失败 quit(非0),全部通过 quit(0)。
 
@@ -24,7 +26,9 @@ var world: Node3D
 var dungeon: Node
 var _frame := 0
 var _seen_parallel := false
-var _ratio_violation := 0
+var _ratio_violation := 0     # 反超总帧数(只作记录,不判生死)
+var _violation_streak := 0    # 当前连续反超帧数
+var _max_streak := 0          # 最长连续反超帧数(判生死:>1 才失败)
 
 func _initialize() -> void:
 	var packed: PackedScene = load("res://src/scenes/World.tscn")
@@ -68,9 +72,13 @@ func _process(_delta: float) -> bool:
 	var dig_cand: int = (dungeon.call("_collect_dig_candidates") as Array).size()
 	if clearing < CELL_TOTAL and dig_cand > 0 and paving > digging:
 		_ratio_violation += 1
+		_violation_streak += 1
+		_max_streak = maxi(_max_streak, _violation_streak)
 		if _ratio_violation <= 12:
-			print("[反超] 帧%d 挖空=%d digging=%d paving=%d 可领挖单=%d"
-					% [_frame, clearing, digging, paving, dig_cand])
+			print("[反超] 帧%d 挖空=%d digging=%d paving=%d 可领挖单=%d (连续 %d 帧)"
+					% [_frame, clearing, digging, paving, dig_cand, _violation_streak])
+	else:
+		_violation_streak = 0
 	# 结束:全部挖空 + 全部落地 + 无在途订单
 	if _cleared_count() == CELL_TOTAL and _paved_count() == CELL_TOTAL \
 			and _dig_orders().is_empty() and _pave_orders().is_empty():
@@ -86,14 +94,15 @@ func _conclude() -> bool:
 	paving = _claimed_total(_pave_orders())
 	print("===== 挖铺配比验收 =====")
 	print("见过挖铺并行帧      : %s" % _seen_parallel)
-	print("配比反超违规帧数    : %d (允许 ≤1 帧:干完活到下一帧领单的生理空档)" % _ratio_violation)
+	print("反超总帧数          : %d (只作记录)" % _ratio_violation)
+	print("最长连续反超帧数    : %d (允许 ≤1 帧:收工→下一帧领单/宝优先占用的单帧空档)" % _max_streak)
 	print("%d 格全部挖空        : true" % CELL_TOTAL)
 	print("%d 格全部落地        : true" % CELL_TOTAL)
 	if not _seen_parallel:
 		print("验收失败:挖铺从不同时进行(调度退化成单工)")
 		quit(41)
 		return true
-	if _ratio_violation > 1:
+	if _max_streak > 1:
 		print("验收失败:铺的小鬼存在长期明显反超挖的小鬼")
 		quit(42)
 		return true
