@@ -16,6 +16,7 @@ description: "验收与回归:headless E2E 退出码断言(`godot --headless --s
 - 回归基线:`_lesson4_check / _lesson5_check / _diag_work / _diag_two_imps / _diag_parallel / _diag_marker_zgap`
 - 第6课新验收:`_diag_pave`(铺地全链路七阶段)/ `_diag_balance`(挖铺配比)/ `_diag_floor_scene` / `_diag_plane_uv`
 - 新功能遵循「验收先行」:先写会挂的验收(红)→ 实现 → 变绿 → 重构(D2);验收脚本=行为规格书,零依赖不引 GUT
+- **出红时持枢(引鬼谷子)**:偶发红先如实记 gap(现象/疑因/处理决定)存档,不猜着改、不糊绿;修复必须有统计依据(连跑≥10次),只动验收口径、不动机制
 
 ## 全部 E2E 断言模板(照此驱动 _process)
 
