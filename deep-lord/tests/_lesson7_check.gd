@@ -7,6 +7,8 @@ extends SceneTree
 ##   P2 jump_to 命令生效——orbit_center 被拔到目标世界位置。
 ##   P3 平移边界兜底——跳向地图外(±20)会被 PAN_LIMIT(±11.5) 夹回。
 ##   P4 回归——PITCH 焊死 45、distance clamp [4,16]。
+##   P5 第7课回访(2026-12-31):近平面不切地图——任意焦点/缩放,整张地图都在近平面之前;
+##      且后撤沿视线不改变画面(屏幕中心仍是 焦点+(0,1,0))。
 ## 退出码:全绿 0;任一 FAIL 非 0。
 
 var world: Node3D
@@ -41,8 +43,11 @@ func _process(delta: float) -> bool:
 		"p4":
 			_state = _regression_check()
 			return false
+		"p5":
+			_state = _near_plane_check()
+			return false
 		_:
-			print("第7课验收全绿(EXIT=0):映射往返/jump_to/平移兜底/回归")
+			print("第7课验收全绿(EXIT=0):映射往返/jump_to/平移兜底/回归/近平面不切图")
 			quit(0)
 			return true
 
@@ -134,6 +139,49 @@ func _regression_check() -> String:
 		quit(45)
 		return "done"
 	print("P4通过: PITCH=45 焊死, 正交投影, ortho_size clamp [4,16] 归位+同步")
+	return "p5"
+
+
+## P5 第7课回访:近平面截面根治的回归守卫。
+## 病根:近平面是一堵垂直视线的墙,正交相机站在 distance=8 处,墙离焦点只有 ~9.4 格,
+## size>12 时屏幕底边越过它,底边出现整齐截面。治法:沿视线后撤(CAMERA_BACK),
+## 正交下画面不变、只把墙推出地图。断言:任意焦点/任意缩放,整张地图都在近平面之前。
+func _near_plane_check() -> String:
+	var centers := [
+		Vector3.ZERO,
+		Vector3(-11.5, 0.0, -11.5),
+		Vector3(11.5, 0.0, -11.5),
+		Vector3(-11.5, 0.0, 11.5),
+		Vector3(11.5, 0.0, 11.5),
+	]
+	var sizes := [4.0, 10.0, 12.0, 14.0, 16.0]
+	for c in centers:
+		orbit_cam.orbit_center = c
+		for s in sizes:
+			orbit_cam.ortho_size = s
+			orbit_cam._update_orbit()
+			var dir: Vector3 = -orbit_cam.global_transform.basis.z
+			var cam_pos: Vector3 = orbit_cam.global_position
+			for x in [-10.0, 10.0]:
+				for z in [-10.0, 10.0]:
+					for y in [0.0, 1.0]:
+						var depth: float = (Vector3(x, y, z) - cam_pos).dot(dir)
+						if depth < orbit_cam.near:
+							print("P5 FAIL: 焦点", c, " size", s, " 土块(", x, ",", y, ",", z,
+								") 在近平面后 depth=", snapped(depth, 0.01), " < near=", orbit_cam.near)
+							quit(51)
+							return "done"
+	# 后撤沿视线:画面构图必须逐点不变——屏幕中心仍应是 焦点+(0,1,0)
+	var vp: Vector2 = root.get_visible_rect().size
+	orbit_cam.ortho_size = 10.0
+	orbit_cam.orbit_center = Vector3.ZERO
+	orbit_cam._update_orbit()
+	var center_px: Vector2 = orbit_cam.unproject_position(orbit_cam.orbit_center + Vector3(0, 1.0, 0))
+	if center_px.distance_to(vp * 0.5) > 1.0:
+		print("P5 FAIL: 后撤改了画面——焦点+(0,1,0) 投到 ", center_px, " 期望屏幕中心 ", vp * 0.5)
+		quit(52)
+		return "done"
+	print("P5通过: 任意焦点×任意 size, 整张地图都在近平面之前; 后撤不改画面构图")
 	return "done"
 
 
